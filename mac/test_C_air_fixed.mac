@@ -1,0 +1,23 @@
+# Scenario C-Air: 正确顺序
+# 先设置参数，再 initialize
+/control/verbose 0
+/run/verbose 0
+
+# 先设置所有参数
+/SiPINLC/material/absorptionScale 100.0
+/SiPINLC/geometry/bottomGapMaterial 0
+/SiPINLC/geometry/sideContactRatio 0.0
+/SiPINLC/geometry/topContactRatio 0.0
+/SiPINLC/sanity/wallModel 0
+/SiPINLC/sipin/pdetMode 0
+
+# 然后初始化
+/run/initialize
+
+/SiPINLC/source/mode 0
+/SiPINLC/source/particle opticalphoton
+/SiPINLC/source/energy 2.5 eV
+/SiPINLC/source/position 0 0 0 mm
+/SiPINLC/source/isotropic true
+
+/run/beamOn 10000

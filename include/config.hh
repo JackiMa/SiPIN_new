@@ -163,6 +163,10 @@ inline G4double g_side_contact_ratio = 0.0;    // p ∈ [0,1]
 inline G4double g_top_contact_ratio = 0.0;     // t ∈ [0,1]
 inline G4double g_bottom_contact_ratio = 0.0;  // q ∈ [0,1]
 
+// --- PTFE 反射率 ---
+// 用于 air_gap → Scintillator 边界的 PTFE 反射
+inline G4double g_ptfe_reflectivity = 0.975;   // 默认 97.5%
+
 // ============================================================================
 // 7. TMM 探测模型（Si 界面处理）
 // ============================================================================

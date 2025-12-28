@@ -7,6 +7,12 @@
 #include "G4RandomTools.hh"
 #include "G4TransportationManager.hh"
 #include "G4OpticalSurface.hh"
+#include "G4OpticalPhoton.hh"
+#include "G4EventManager.hh"
+#include "G4StackManager.hh"
+#include "G4TrackingManager.hh"
+#include "G4DynamicParticle.hh"
+#include "G4ParticleMomentum.hh"
 
 namespace OpticalBoundary {
 
@@ -55,19 +61,45 @@ G4bool CrystalGeometry::IsOnBottom(const G4ThreeVector& pos, G4double tol) const
 
 CrystalFace IdentifyFace(const G4ThreeVector& pos, const CrystalGeometry& geo, G4double tol)
 {
-    // 优先级：先判断 Z 方向（顶/底），再判断 X/Y 方向
-    if (geo.IsOnTop(pos, tol)) {
-        return CrystalFace::TOP;
+    // 计算到各个面的距离
+    G4double distTop = std::abs(pos.z() - geo.topZ);
+    G4double distBottom = std::abs(pos.z() - geo.bottomZ);
+    G4double distSideXPos = std::abs(pos.x() - geo.halfX);
+    G4double distSideXNeg = std::abs(pos.x() + geo.halfX);
+    G4double distSideYPos = std::abs(pos.y() - geo.halfY);
+    G4double distSideYNeg = std::abs(pos.y() + geo.halfY);
+    
+    // 找到最近的面
+    G4double minDist = distTop;
+    CrystalFace closestFace = CrystalFace::TOP;
+    
+    if (distBottom < minDist) {
+        minDist = distBottom;
+        closestFace = CrystalFace::BOTTOM;
     }
-    if (geo.IsOnBottom(pos, tol)) {
-        return CrystalFace::BOTTOM;
+    if (distSideXPos < minDist) {
+        minDist = distSideXPos;
+        closestFace = CrystalFace::SIDE_X_POS;
     }
-    if (geo.IsOnSideX(pos, tol)) {
-        return (pos.x() > 0) ? CrystalFace::SIDE_X_POS : CrystalFace::SIDE_X_NEG;
+    if (distSideXNeg < minDist) {
+        minDist = distSideXNeg;
+        closestFace = CrystalFace::SIDE_X_NEG;
     }
-    if (geo.IsOnSideY(pos, tol)) {
-        return (pos.y() > 0) ? CrystalFace::SIDE_Y_POS : CrystalFace::SIDE_Y_NEG;
+    if (distSideYPos < minDist) {
+        minDist = distSideYPos;
+        closestFace = CrystalFace::SIDE_Y_POS;
     }
+    if (distSideYNeg < minDist) {
+        minDist = distSideYNeg;
+        closestFace = CrystalFace::SIDE_Y_NEG;
+    }
+    
+    // 如果最近距离在容差范围内，返回最近的面
+    if (minDist < tol) {
+        return closestFace;
+    }
+    
+    // 否则返回 NONE
     return CrystalFace::NONE;
 }
 
@@ -180,12 +212,18 @@ BoundaryResult HandlePTFEContact(
     const G4ThreeVector& targetPos)
 {
     if (G4UniformRand() < reflectivity) {
-        // PTFE 是漫反射体
+        // PTFE 是漫反射体（Lambertian 漫反射）
         G4ThreeVector reflDir = LambertianReflect(inwardNormal);
+        
+        // 方法：直接修改 track 并使用 fStopButAlive
+        // 这会让 Geant4 在下一个 stepping loop 中使用修改后的值
         track->SetPosition(targetPos);
         track->SetMomentumDirection(reflDir);
         track->SetTrackStatus(fAlive);
+        
+        // 通知 navigator 位置已变更
         NotifyNavigatorOfManualMove(targetPos);
+        
         return BoundaryResult::REFLECTED;
     }
     else {
@@ -218,6 +256,49 @@ void NotifyNavigatorOfManualMove(const G4ThreeVector& newPos)
                         ->GetNavigatorForTracking()) {
         nav->LocateGlobalPointAndSetup(newPos, nullptr, false, true);
     }
+}
+
+// ============================================================================
+// Kill + Spawn 策略实现
+// ============================================================================
+
+void SpawnReflectedPhoton(G4Track* originalTrack,
+                           const G4ThreeVector& newPos,
+                           const G4ThreeVector& newDir)
+{
+    // 获取原光子属性
+    const G4double energy = originalTrack->GetKineticEnergy();
+    const G4double globalTime = originalTrack->GetGlobalTime();
+    const G4ThreeVector polarization = originalTrack->GetPolarization();
+    
+    // 创建新的动态粒子
+    G4DynamicParticle* newParticle = new G4DynamicParticle(
+        G4OpticalPhoton::OpticalPhotonDefinition(),
+        newDir.unit(),    // 动量方向
+        energy            // 动能
+    );
+    newParticle->SetPolarization(polarization);
+    
+    // 创建新的 track
+    G4Track* newTrack = new G4Track(
+        newParticle,
+        globalTime,       // 保持相同的全局时间
+        newPos            // 新位置
+    );
+    
+    // 设置新 track 的属性
+    newTrack->SetParentID(originalTrack->GetTrackID());  // 记录父 track
+    newTrack->SetTrackStatus(fAlive);
+    newTrack->SetGoodForTrackingFlag(true);
+    
+    // 重新定位 navigator 到新位置
+    NotifyNavigatorOfManualMove(newPos);
+    
+    // 添加到 stack，使其成为 secondary 粒子
+    G4EventManager::GetEventManager()->GetStackManager()->PushOneTrack(newTrack);
+    
+    // Kill 原光子
+    originalTrack->SetTrackStatus(fStopAndKill);
 }
 
 } // namespace OpticalBoundary

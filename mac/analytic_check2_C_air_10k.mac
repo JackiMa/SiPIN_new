@@ -1,0 +1,26 @@
+# Scenario C-Air: PTFE R=97.5% + Air coupling - 10k photons
+/control/verbose 0
+/run/verbose 0
+
+/run/initialize
+
+/SiPINLC/sipin/pdetMode 0
+/SiPINLC/geometry/bottomGapMaterial 0
+/SiPINLC/geometry/sideContactRatio 0.0
+/SiPINLC/geometry/topContactRatio 0.0
+/SiPINLC/material/absorptionScale 100.0
+
+/SiPINLC/sanity/wallModel 2
+/SiPINLC/sanity/wallReflectivity 0.975
+/SiPINLC/sanity/wallApplySide true
+/SiPINLC/sanity/wallApplyTop true
+
+/SiPINLC/geometry/rebuild
+
+/SiPINLC/source/mode 0
+/SiPINLC/source/particle opticalphoton
+/SiPINLC/source/energy 2.5 eV
+/SiPINLC/source/position 0 0 0 mm
+/SiPINLC/source/isotropic true
+
+/run/beamOn 10000

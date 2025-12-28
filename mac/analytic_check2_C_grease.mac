@@ -1,27 +1,38 @@
-# Scenario C-Grease: PTFE R=97.5% + Grease 耦合
-# 理论: ε_col = p*s / (p*s + (1-p)*(1-R)) ≈ 0.832
-# 壁面：97.5% 朗伯反射（wallModel=2, R=0.975）
+# Scenario C-Grease: PTFE R=97.5% + Grease coupling
+# Theory: ε_col = p*s / (p*s + (1-p)*(1-R)) ≈ 0.832
+# where p=1/6, s=(n2/n1)^2=(1.46/1.86)^2=0.617, R=0.975
 /control/verbose 0
 /run/verbose 0
 /tracking/verbose 0
+
+/run/initialize
+
+# SiPIN configuration: hit Si = detected (no TMM)
 /SiPINLC/sipin/pdetMode 0
-/SiPINLC/geometry/greaseThickness 0.1 mm
-/SiPINLC/geometry/bottomAirGap 0 um
-/SiPINLC/geometry/topAirGap 0.10 mm
-/SiPINLC/geometry/sideGap 0.10 mm
+
+# Geometry: Grease bottom gap
+/SiPINLC/geometry/bottomGapMaterial 1
+
 /SiPINLC/geometry/sideContactRatio 0.0
-/SiPINLC/geometry/crystalSigmaAlpha 0.0 rad
-# 禁用晶体吸收（吸收长度 ×100）
+/SiPINLC/geometry/topContactRatio 0.0
+
+# Disable crystal absorption (absorption length ×100)
 /SiPINLC/material/absorptionScale 100.0
-# wallModel=2: 朗伯反射; wallReflectivity=0.975: 97.5% 反射
+
+# wallModel=2: Lambertian; wallReflectivity=0.975: 97.5% reflection
 /SiPINLC/sanity/wallModel 2
 /SiPINLC/sanity/wallReflectivity 0.975
 /SiPINLC/sanity/wallApplySide true
 /SiPINLC/sanity/wallApplyTop true
-/run/initialize
-/run/beamOn 10000
 
-/SiPINLC/sanity/wallApplySide true
-/SiPINLC/sanity/wallApplyTop true
-/run/initialize
-/run/beamOn 10000
+# Rebuild geometry after parameter changes
+/SiPINLC/geometry/rebuild
+
+# Source: optical photon at crystal center, isotropic
+/SiPINLC/source/mode 0
+/SiPINLC/source/particle opticalphoton
+/SiPINLC/source/energy 2.5 eV
+/SiPINLC/source/position 0 0 0 mm
+/SiPINLC/source/isotropic true
+
+/run/beamOn 1000

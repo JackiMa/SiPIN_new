@@ -62,7 +62,9 @@ G4ClassificationOfNewTrack SiPINLCStackingAction::ClassifyNewTrack(
     { // particle is optical photon
       if (aTrack->GetParentID() > 0)
       { // particle is secondary
-        if (aTrack->GetCreatorProcess()->GetProcessName() == "Cerenkov")
+        // 添加 null check：手动创建的 secondary 可能没有 creator process
+        const G4VProcess* creator = aTrack->GetCreatorProcess();
+        if (creator && creator->GetProcessName() == "Cerenkov")
         {
           return fKill; // kill the particle if it is created by Cerenkov process
         }

@@ -7,12 +7,15 @@
 // 3. 贴合反射直接回晶体内侧
 // 4. 入射角θ用步前点动量计算
 // 5. Si反射默认用镜面
+// 6. **重要**：不直接修改 track，而是 kill + 发射新光子
+//    （因为 Geant4 会在 UserSteppingAction 返回后覆盖 track 状态）
 
 #ifndef OPTICAL_BOUNDARY_HELPER_HH
 #define OPTICAL_BOUNDARY_HELPER_HH
 
 #include "G4ThreeVector.hh"
 #include "G4Track.hh"
+#include "G4DynamicParticle.hh"
 #include "G4SystemOfUnits.hh"
 #include "globals.hh"
 
@@ -172,6 +175,25 @@ inline G4double CalcIncidenceAngleDeg(const G4ThreeVector& incidentDir,
 
 // 通知 Navigator 光子位置已手动移动（避免 GeomNav1002 警告）
 void NotifyNavigatorOfManualMove(const G4ThreeVector& newPos);
+
+// ============================================================================
+// Kill + Spawn 策略（解决 Geant4 覆盖 track 状态问题）
+// ============================================================================
+
+// 发射一个反射后的新光子
+// 原理：Geant4 会在 UserSteppingAction 返回后用 postStepPoint 覆盖 track
+// 因此我们不能直接 SetPosition/SetMomentumDirection
+// 正确做法：kill 当前光子，发射一个新的
+//
+// 参数：
+//   originalTrack: 原光子（将被 kill）
+//   newPos: 新光子位置
+//   newDir: 新光子方向（单位向量）
+//
+// 返回：新发射的光子 track（由 G4StackManager 管理）
+void SpawnReflectedPhoton(G4Track* originalTrack,
+                           const G4ThreeVector& newPos,
+                           const G4ThreeVector& newDir);
 
 } // namespace OpticalBoundary
 

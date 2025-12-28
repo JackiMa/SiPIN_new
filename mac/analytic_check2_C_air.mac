@@ -1,29 +1,38 @@
 # Scenario C-Air: PTFE R=97.5% + Air coupling
 # Theory: ε_col = p*s / (p*s + (1-p)*(1-R)) ≈ 0.698
-# Wall: 97.5% Lambertian reflection (wallModel=2, R=0.975)
+# where p=1/6, s=(n2/n1)^2=(1/1.86)^2=0.289, R=0.975
 /control/verbose 0
 /run/verbose 0
 /tracking/verbose 0
 
-# SiPIN configuration
+/run/initialize
+
+# SiPIN configuration: hit Si = detected (no TMM)
 /SiPINLC/sipin/pdetMode 0
 
-# Geometry: Air gaps
-/SiPINLC/geometry/bottomGap 10 um
+# Geometry: Air bottom gap
 /SiPINLC/geometry/bottomGapMaterial 0
-/SiPINLC/geometry/topAirGap 100 um
-/SiPINLC/geometry/sideAirGap 100 um
-/SiPINLC/geometry/sideContactRatio 0.0
-/SiPINLC/geometry/crystalSigmaAlpha 0.0 rad
+/SiPINLC/geometry/sideContactRatio 1.0
+/SiPINLC/geometry/topContactRatio 1.0
+/SiPINLC/geometry/crystalSigmaAlpha 0.1 rad
 
 # Disable crystal absorption (absorption length ×100)
 /SiPINLC/material/absorptionScale 100.0
 
 # wallModel=2: Lambertian; wallReflectivity=0.975: 97.5% reflection
-/SiPINLC/sanity/wallModel 2
+/SiPINLC/sanity/wallModel 0
 /SiPINLC/sanity/wallReflectivity 0.975
 /SiPINLC/sanity/wallApplySide true
 /SiPINLC/sanity/wallApplyTop true
 
-/run/initialize
-/run/beamOn 10000
+# Rebuild geometry after parameter changes
+/SiPINLC/geometry/rebuild
+
+# Source: optical photon at crystal center, isotropic
+/SiPINLC/source/mode 0
+/SiPINLC/source/particle opticalphoton
+/SiPINLC/source/energy 2.5 eV
+/SiPINLC/source/position 0 0 0 mm
+/SiPINLC/source/isotropic true
+
+/run/beamOn 1000

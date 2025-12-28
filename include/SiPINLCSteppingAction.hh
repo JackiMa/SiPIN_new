@@ -8,6 +8,9 @@
 // 4. wallModel 调试拦截
 // 5. 侧面贴合处理（概率 p）
 // 6. 光子终止归类
+//
+// 重要：使用 Kill + Spawn 策略处理反射
+// 因为 Geant4 会在 UserSteppingAction 返回后覆盖 track 状态
 
 #ifndef SiPINLCSteppingAction_h
 #define SiPINLCSteppingAction_h 1
@@ -19,6 +22,7 @@
 class SiPINLCEventAction;
 class G4Step;
 class G4Track;
+class G4SteppingManager;
 
 class SiPINLCSteppingAction : public G4UserSteppingAction
 {
@@ -58,11 +62,22 @@ private:
     // 处理顶面贴合（PTFE 反射）
     G4bool HandleTopContact(G4Track* track, const G4Step* step);
     
+    // 处理 air_gap → Scintillator (PTFE) 边界
+    // 当 p/t < 1 时，进入 air_gap 的光子到达 PTFE 边界
+    G4bool HandleAirGapToPTFE(G4Track* track, const G4Step* step);
+    
     // 记录探测成功
     void RecordDetection(G4Track* track, const G4Step* step);
     
     // 分类光子终止原因
     void ClassifyPhotonFate(G4Track* track, const G4String& preVolName, const G4String& postVolName);
+    
+    // === Kill + Spawn 策略 ===
+    // Kill 当前光子并发射一个反射后的新光子
+    // 使用 fpSteppingManager->GetfSecondary() 添加新粒子
+    void SpawnReflectedPhoton(G4Track* originalTrack,
+                               const G4ThreeVector& newPos,
+                               const G4ThreeVector& newDir);
 };
 
 #endif

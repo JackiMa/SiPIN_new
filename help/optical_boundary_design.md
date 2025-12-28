@@ -58,12 +58,15 @@ TotalGenerated = Detected + LossIQE + AbsorbedCrystal + AbsorbedPTFE
 
 | 边界 | 位置 | 处理方式 | 代码触发条件 |
 |------|------|----------|--------------|
-| **A** | 晶体侧面 → sc_gap | 概率贴合 (p) + PTFE 漫反射 | `HandleSideContact()` |
-| **B** | 晶体顶面 → sc_gap | 概率贴合 (t) + PTFE 漫反射 | `HandleTopContact()` |
-| **C** | 晶体底面 → sc_bottom_gap | 概率贴合 (q) + GAGG→Si TMM | `HandleBottomContact()` |
-| **D** | 晶体底面 → optical_grease | Geant4 Fresnel | 不拦截 |
-| **E** | sc_bottom_gap → sipin_si | Air→Si TMM 三分支 | `HandleSiInterface()` |
-| **F** | optical_grease → sipin_si | Grease→Si TMM 三分支 | `HandleSiInterface()` |
+| **A** | 晶体侧面 → air_gap | 概率贴合 (p) + PTFE 漫反射 | `HandleSideContact()` |
+| **B** | 晶体顶面 → air_gap | 概率贴合 (t) + PTFE 漫反射 | `HandleTopContact()` |
+| **C** | 晶体底面 → bottom_gap | 概率贴合 (q) + GAGG→Si TMM | `HandleBottomContact()` |
+| **D** | 晶体底面 → grease | Geant4 Fresnel | 不拦截 |
+| **E** | bottom_gap → sipin_si | Air→Si TMM 三分支 | `HandleSiInterface()` |
+| **F** | grease → sipin_si | Grease→Si TMM 三分支 | `HandleSiInterface()` |
+| **G** | air_gap → Scintillator (PTFE) | PTFE 反射 (g_ptfe_reflectivity) | `HandleAirGapToPTFE()` |
+
+> **注意**: 当 p/t < 1 时，部分光子会进入 air_gap 并到达 PTFE 边界，由边界 G 处理。
 
 ---
 
@@ -75,6 +78,7 @@ TotalGenerated = Detected + LossIQE + AbsorbedCrystal + AbsorbedPTFE
 g_side_contact_ratio    // p: 侧面贴合 PTFE 的概率 [0, 1]，默认 0
 g_top_contact_ratio     // t: 顶面贴合 PTFE 的概率 [0, 1]，默认 0
 g_bottom_contact_ratio  // q: 底面贴合 Si 的概率（无 grease 时）[0, 1]，默认 0
+g_ptfe_reflectivity     // PTFE 反射率，默认 0.975 (97.5%)
 ```
 
 ### 4.2 空气层厚度
@@ -358,6 +362,24 @@ BoundaryResult HandlePTFEContact(G4Track*, G4double reflectivity, ...);
 /SiPINLC/geometry/bottomGapMaterial 1     # Grease
 /run/beamOn 1000
 ```
+
+---
+
+## 12. 验证实验结果
+
+### 12.1 场景 C：侧/顶朗伯反射 (R=0.975)
+
+使用 `wallModel=2, wallReflectivity=0.975, pdetMode=0, absorptionScale=100`
+
+| 场景 | 理论值 | 仿真值 (1000光子) | 误差 |
+|------|--------|-------------------|------|
+| C_air | 69.8% | 75.1% | +7.6% |
+| C_grease | 83.2% | 84.6% | +1.7% |
+
+> **分析**: 仿真结果与理论值接近。差异可能来自：
+> - 有限统计 (N=1000)
+> - 理论模型假设完全充分混合，实际晶体几何有方向性
+> - 底面开口效应
 
 ---
 

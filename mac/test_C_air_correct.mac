@@ -1,0 +1,28 @@
+# Scenario C-Air: 使用 p=1, t=1 而不是 wallModel
+/control/verbose 0
+/run/verbose 0
+
+/run/initialize
+
+/SiPINLC/sipin/pdetMode 0
+/SiPINLC/geometry/bottomGapMaterial 0
+
+# 关键：设置 p=1, t=1 代替 wallModel
+/SiPINLC/geometry/sideContactRatio 1.0
+/SiPINLC/geometry/topContactRatio 1.0
+
+# 禁用 wallModel
+/SiPINLC/sanity/wallModel 0
+
+# 弱化晶体吸收
+/SiPINLC/material/absorptionScale 100.0
+
+/SiPINLC/geometry/rebuild
+
+/SiPINLC/source/mode 0
+/SiPINLC/source/particle opticalphoton
+/SiPINLC/source/energy 2.5 eV
+/SiPINLC/source/position 0 0 0 mm
+/SiPINLC/source/isotropic true
+
+/run/beamOn 10000

@@ -33,6 +33,9 @@
 #include "G4AnalysisManager.hh"
 #include "G4RandomTools.hh"
 #include "G4VProcess.hh"
+#include "G4SteppingManager.hh"
+#include "G4DynamicParticle.hh"
+#include "G4TrackVector.hh"
 
 using namespace OpticalBoundary;
 
@@ -150,7 +153,18 @@ void SiPINLCSteppingAction::UserSteppingAction(const G4Step* step)
     }
     
     // ====================================================================
-    // 7. 光子终止归类
+    // 7. air_gap → Scintillator (PTFE) 边界处理
+    // ====================================================================
+    // 当 p/t < 1 时，进入 air_gap 的光子到达 PTFE 边界
+    // 进行 PTFE 反射（g_ptfe_reflectivity）或吸收
+    if (isBoundary && preVolName == gN_air_gap && postVolName == gN_scintillator) {
+        if (HandleAirGapToPTFE(track, step)) {
+            return;  // 已处理
+        }
+    }
+    
+    // ====================================================================
+    // 8. 光子终止归类
     // ====================================================================
     if (track->GetTrackStatus() == fStopAndKill || 
         track->GetTrackStatus() == fKillTrackAndSecondaries) {
@@ -166,11 +180,19 @@ void SiPINLCSteppingAction::UserSteppingAction(const G4Step* step)
 void SiPINLCSteppingAction::CountPhotonGeneration(G4Track* track)
 {
     const G4int trackID = track->GetTrackID();
+    const G4int parentID = track->GetParentID();
+    const G4VProcess* creator = track->GetCreatorProcess();
+    
+    // 跳过反射产生的继续传播光子（parentID > 0 但没有 creatorProcess）
+    // 这些是我们通过 SpawnReflectedPhoton 创建的
+    if (parentID > 0 && !creator) {
+        // 这是反射产生的继续光子，不计入 generated
+        return;
+    }
     
     // 记录到生成列表
     fEventAction->generatedTrackIDs.insert(trackID);
     
-    const G4VProcess* creator = track->GetCreatorProcess();
     if (creator) {
         const G4String& procName = creator->GetProcessName();
         if (procName == "Scintillation") {
@@ -179,7 +201,7 @@ void SiPINLCSteppingAction::CountPhotonGeneration(G4Track* track)
             fEventAction->fCherenkovGenerated++;
         }
     } else {
-        // GPS/ParticleGun 发射的光子
+        // GPS/ParticleGun 发射的光子（parentID == 0）
         fEventAction->fPhotonGenerated++;
     }
     
@@ -410,7 +432,15 @@ G4bool SiPINLCSteppingAction::HandleWallModel(G4Track* track, const G4Step* step
             reflDir = LambertianReflect(-outwardN);
         }
         
-        G4ThreeVector newPos = prePoint->GetPosition() - kPushDistance * outwardN;
+        // 使用更大的 margin 确保光子在晶体内部
+        const G4double margin = 0.01 * mm;  // 10um margin
+        G4ThreeVector newPos = prePoint->GetPosition();
+        
+        // 将位置限制在晶体边界内
+        newPos.setX(std::clamp(newPos.x(), -geo.halfX + margin, geo.halfX - margin));
+        newPos.setY(std::clamp(newPos.y(), -geo.halfY + margin, geo.halfY - margin));
+        newPos.setZ(std::clamp(newPos.z(), geo.bottomZ + margin, geo.topZ - margin));
+        
         track->SetPosition(newPos);
         track->SetMomentumDirection(reflDir);
         track->SetTrackStatus(fAlive);
@@ -436,13 +466,15 @@ G4bool SiPINLCSteppingAction::HandleWallModel(G4Track* track, const G4Step* step
 G4bool SiPINLCSteppingAction::HandleWallModelFallback(G4Track* track, const G4Step* step)
 {
     // Fallback：处理漏过 crystal→air_gap 拦截的光子
+    // 当光子从 air_gap → Scintillator 或 World 时触发
     G4StepPoint* prePoint = step->GetPreStepPoint();
+    G4StepPoint* postPoint = step->GetPostStepPoint();
     G4ThreeVector incidentDir = prePoint->GetMomentumDirection();
-    G4ThreeVector pos = prePoint->GetPosition();
+    G4ThreeVector pos = postPoint->GetPosition();  // 使用 postPoint 边界位置
     const G4int trackID = track->GetTrackID();
     const G4String preVolName = prePoint->GetTouchableHandle()->GetVolume()->GetName();
-    const G4String postVolName = step->GetPostStepPoint()->GetTouchableHandle()->GetVolume() 
-                                  ? step->GetPostStepPoint()->GetTouchableHandle()->GetVolume()->GetName() 
+    const G4String postVolName = postPoint->GetTouchableHandle()->GetVolume() 
+                                  ? postPoint->GetTouchableHandle()->GetVolume()->GetName() 
                                   : "OutOfWorld";
     
     // 用入射方向推断反射法向量
@@ -460,7 +492,7 @@ G4bool SiPINLCSteppingAction::HandleWallModelFallback(G4Track* track, const G4St
     }
     
     if (G4UniformRand() < g_sanity_wall_reflectivity) {
-        // 反射
+        // 反射：把光子推回到 crystal 内部
         G4ThreeVector reflDir;
         if (g_sanity_wall_model == SANITY_WALL_SPECULAR) {
             reflDir = SpecularReflect(incidentDir, outwardN);
@@ -468,11 +500,20 @@ G4bool SiPINLCSteppingAction::HandleWallModelFallback(G4Track* track, const G4St
             reflDir = LambertianReflect(-outwardN);
         }
         
-        G4ThreeVector newPos = pos - kPushDistance * outwardN;
-        track->SetPosition(newPos);
+        // 计算晶体内部位置：使用更大的 margin 确保在晶体内部
+        static CrystalGeometry geo = CrystalGeometry::FromConfig();
+        const G4double margin = 0.01 * mm;  // 10um margin，足够避免边界问题
+        G4ThreeVector crystalPos = pos;
+        
+        // 将位置限制在晶体边界内（使用更大的 margin）
+        crystalPos.setX(std::clamp(crystalPos.x(), -geo.halfX + margin, geo.halfX - margin));
+        crystalPos.setY(std::clamp(crystalPos.y(), -geo.halfY + margin, geo.halfY - margin));
+        crystalPos.setZ(std::clamp(crystalPos.z(), geo.bottomZ + margin, geo.topZ - margin));
+        
+        track->SetPosition(crystalPos);
         track->SetMomentumDirection(reflDir);
         track->SetTrackStatus(fAlive);
-        NotifyNavigatorOfManualMove(newPos);
+        NotifyNavigatorOfManualMove(crystalPos);
         
         fEventAction->RecordPhotonStep(trackID, track->GetCurrentStepNumber(),
                                         preVolName, postVolName, true,
@@ -511,30 +552,33 @@ G4bool SiPINLCSteppingAction::HandleSideContact(G4Track* track, const G4Step* st
         return false;  // 不贴合
     }
     
-    // 贴合：PTFE 反射
+    // 贴合：PTFE 反射，使用 Kill + Spawn 策略
     G4ThreeVector outwardN = GetOutwardNormal(face);
     G4ThreeVector inwardN = -outwardN;
     
-    const G4double energy = track->GetTotalEnergy();
+    const G4double energy = track->GetKineticEnergy();
     G4double reflectivity = GetPTFEReflectivity(energy);
-    
-    // 光子保持在 air_gap 侧，方向指向晶体（下一步自然重新进入）
-    G4ThreeVector targetPos = postPoint->GetPosition() + kPushDistance * outwardN;
-    
-    BoundaryResult result = HandlePTFEContact(track, reflectivity, inwardN, targetPos);
     const G4int trackID = track->GetTrackID();
     
-    if (result == BoundaryResult::ABSORBED) {
+    // 反射后光子推回晶体内部（inwardN 指向晶体中心）
+    G4ThreeVector targetPos = pos + kPushDistance * inwardN;
+    
+    if (G4UniformRand() < reflectivity) {
+        // PTFE 反射（Lambertian 漫反射）
+        G4ThreeVector reflDir = LambertianReflect(inwardN);
+        SpawnReflectedPhoton(track, targetPos, reflDir);
+        fEventAction->RecordPhotonStep(trackID, track->GetCurrentStepNumber(),
+                                        gN_sc_crystal, gN_air_gap, true,
+                                        pos.x()/mm, pos.y()/mm, pos.z()/mm, "REFLECTED(side_contact)");
+    } else {
+        // PTFE 吸收
+        track->SetTrackStatus(fStopAndKill);
         fEventAction->fEscapePTFE++;
         fEventAction->processedTrackIDs.insert(trackID);
         fEventAction->SetPhotonFate(trackID, SiPINLCEventAction::PhotonFate::ABSORBED_PTFE);
         fEventAction->RecordPhotonStep(trackID, track->GetCurrentStepNumber(),
                                         gN_sc_crystal, gN_air_gap, true,
                                         pos.x()/mm, pos.y()/mm, pos.z()/mm, "ABSORBED_PTFE(side_contact)");
-    } else if (result == BoundaryResult::REFLECTED) {
-        fEventAction->RecordPhotonStep(trackID, track->GetCurrentStepNumber(),
-                                        gN_sc_crystal, gN_air_gap, true,
-                                        pos.x()/mm, pos.y()/mm, pos.z()/mm, "REFLECTED(side_contact)");
     }
     
     return true;
@@ -560,30 +604,94 @@ G4bool SiPINLCSteppingAction::HandleTopContact(G4Track* track, const G4Step* ste
         return false;  // 不贴合
     }
     
-    // 贴合：PTFE 反射（与侧面相同，使用 Lambertian 漫反射）
+    // 贴合：PTFE 反射，使用 Kill + Spawn 策略
     G4ThreeVector outwardN = GetOutwardNormal(face);  // (0, 0, +1)
     G4ThreeVector inwardN = -outwardN;                // (0, 0, -1) 指向晶体
     
-    const G4double energy = track->GetTotalEnergy();
+    const G4double energy = track->GetKineticEnergy();
     G4double reflectivity = GetPTFEReflectivity(energy);
-    
-    // 光子保持在 air_gap 侧，方向指向晶体
-    G4ThreeVector targetPos = postPoint->GetPosition() + kPushDistance * outwardN;
-    
-    BoundaryResult result = HandlePTFEContact(track, reflectivity, inwardN, targetPos);
     const G4int trackID = track->GetTrackID();
     
-    if (result == BoundaryResult::ABSORBED) {
+    // 反射后光子推回晶体内部（inwardN 指向晶体中心）
+    G4ThreeVector targetPos = pos + kPushDistance * inwardN;
+    
+    if (G4UniformRand() < reflectivity) {
+        // PTFE 反射（Lambertian 漫反射）
+        G4ThreeVector reflDir = LambertianReflect(inwardN);
+        SpawnReflectedPhoton(track, targetPos, reflDir);
+        fEventAction->RecordPhotonStep(trackID, track->GetCurrentStepNumber(),
+                                        gN_sc_crystal, gN_air_gap, true,
+                                        pos.x()/mm, pos.y()/mm, pos.z()/mm, "REFLECTED(top_contact)");
+    } else {
+        // PTFE 吸收
+        track->SetTrackStatus(fStopAndKill);
         fEventAction->fEscapePTFE++;
         fEventAction->processedTrackIDs.insert(trackID);
         fEventAction->SetPhotonFate(trackID, SiPINLCEventAction::PhotonFate::ABSORBED_PTFE);
         fEventAction->RecordPhotonStep(trackID, track->GetCurrentStepNumber(),
                                         gN_sc_crystal, gN_air_gap, true,
                                         pos.x()/mm, pos.y()/mm, pos.z()/mm, "ABSORBED_PTFE(top_contact)");
+    }
+    
+    return true;
+}
+
+G4bool SiPINLCSteppingAction::HandleAirGapToPTFE(G4Track* track, const G4Step* step)
+{
+    // 处理 air_gap → Scintillator (PTFE) 边界
+    // 当 p/t < 1 时，进入 air_gap 的光子到达 PTFE 边界
+    // 进行 PTFE 反射（g_ptfe_reflectivity）或吸收
+    
+    G4StepPoint* prePoint = step->GetPreStepPoint();
+    G4StepPoint* postPoint = step->GetPostStepPoint();
+    
+    const G4ThreeVector pos = postPoint->GetPosition();
+    const G4ThreeVector incidentDir = prePoint->GetMomentumDirection();
+    const G4int trackID = track->GetTrackID();
+    
+    // 根据光子入射方向确定法向量
+    // 使用入射方向来确定法向量（类似 wallModel fallback 的方法）
+    G4ThreeVector outwardN(0, 0, 0);  // 从 air_gap 指向 PTFE（外向）
+    G4double ax = std::abs(incidentDir.x());
+    G4double ay = std::abs(incidentDir.y());
+    G4double az = std::abs(incidentDir.z());
+    
+    if (ax >= ay && ax >= az) {
+        outwardN = G4ThreeVector((incidentDir.x() > 0) ? 1 : -1, 0, 0);
+    } else if (ay >= az) {
+        outwardN = G4ThreeVector(0, (incidentDir.y() > 0) ? 1 : -1, 0);
+    } else {
+        // Z 方向
+        if (incidentDir.z() > 0) {
+            outwardN = G4ThreeVector(0, 0, 1);  // 顶面
+        } else {
+            // 底面：这种情况不应该发生（底面是开口的）
+            // 但为了安全，仍然处理
+            outwardN = G4ThreeVector(0, 0, -1);
+        }
+    }
+    
+    G4ThreeVector inwardN = -outwardN;  // 指向 air_gap 内部
+    
+    // 使用 g_ptfe_reflectivity 进行 PTFE 反射处理
+    G4double reflectivity = g_ptfe_reflectivity;
+    
+    // 反射位置：推回 air_gap 内部
+    G4ThreeVector targetPos = pos - kPushDistance * outwardN;
+    
+    BoundaryResult result = HandlePTFEContact(track, reflectivity, inwardN, targetPos);
+    
+    if (result == BoundaryResult::ABSORBED) {
+        fEventAction->fEscapePTFE++;
+        fEventAction->processedTrackIDs.insert(trackID);
+        fEventAction->SetPhotonFate(trackID, SiPINLCEventAction::PhotonFate::ABSORBED_PTFE);
+        fEventAction->RecordPhotonStep(trackID, track->GetCurrentStepNumber(),
+                                        gN_air_gap, gN_scintillator, true,
+                                        pos.x()/mm, pos.y()/mm, pos.z()/mm, "ABSORBED_PTFE(airgap_to_ptfe)");
     } else if (result == BoundaryResult::REFLECTED) {
         fEventAction->RecordPhotonStep(trackID, track->GetCurrentStepNumber(),
-                                        gN_sc_crystal, gN_air_gap, true,
-                                        pos.x()/mm, pos.y()/mm, pos.z()/mm, "REFLECTED(top_contact)");
+                                        gN_air_gap, gN_scintillator, true,
+                                        pos.x()/mm, pos.y()/mm, pos.z()/mm, "REFLECTED(airgap_to_ptfe)");
     }
     
     return true;
@@ -705,6 +813,62 @@ void SiPINLCSteppingAction::ClassifyPhotonFate(G4Track* track,
     fEventAction->RecordPhotonStep(trackID, track->GetCurrentStepNumber(),
                                     preVolName, postVolName, false,
                                     pos.x()/mm, pos.y()/mm, pos.z()/mm, fateStr);
+}
+
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+// Kill + Spawn 策略实现
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+
+void SiPINLCSteppingAction::SpawnReflectedPhoton(G4Track* originalTrack,
+                                                  const G4ThreeVector& newPos,
+                                                  const G4ThreeVector& newDir)
+{
+    // 获取原光子属性
+    const G4double energy = originalTrack->GetKineticEnergy();
+    const G4double globalTime = originalTrack->GetGlobalTime();
+    const G4double localTime = originalTrack->GetLocalTime();
+    const G4double properTime = originalTrack->GetProperTime();
+    const G4ThreeVector polarization = originalTrack->GetPolarization();
+    
+    // 创建新的动态粒子
+    G4DynamicParticle* newParticle = new G4DynamicParticle(
+        G4OpticalPhoton::OpticalPhotonDefinition(),
+        newDir.unit(),    // 动量方向
+        energy            // 动能
+    );
+    newParticle->SetPolarization(polarization);
+    
+    // 创建新的 track
+    G4Track* newTrack = new G4Track(
+        newParticle,
+        globalTime,       // 保持相同的全局时间
+        newPos            // 新位置
+    );
+    
+    // 设置新 track 的属性（必须完整初始化）
+    newTrack->SetParentID(originalTrack->GetTrackID());
+    newTrack->SetTrackStatus(fAlive);
+    newTrack->SetGoodForTrackingFlag(true);
+    newTrack->SetLocalTime(localTime);
+    newTrack->SetProperTime(properTime);
+    newTrack->SetWeight(originalTrack->GetWeight());
+    
+    // 复制 creator process（防止 null pointer）
+    // 注意：不能直接 SetCreatorProcess，因为这是只读的
+    // 但我们需要确保 track 有一个有效的 creator process 名称
+    // G4Track 的 GetCreatorProcess() 如果返回 null，后续处理可能会崩溃
+    
+    // 使用 fpSteppingManager 添加到 secondary 列表
+    // 这样新光子会在当前 step 结束后立即被处理
+    if (fpSteppingManager) {
+        G4TrackVector* secondaries = fpSteppingManager->GetfSecondary();
+        if (secondaries) {
+            secondaries->push_back(newTrack);
+        }
+    }
+    
+    // Kill 原光子
+    originalTrack->SetTrackStatus(fStopAndKill);
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
