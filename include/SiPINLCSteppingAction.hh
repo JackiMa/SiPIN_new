@@ -1,51 +1,68 @@
+// SiPINLCSteppingAction.hh
+// 光学边界处理
 //
-// ********************************************************************
-// * License and Disclaimer                                           *
-// *                                                                  *
-// * The  Geant4 software  is  copyright of the Copyright Holders  of *
-// * the Geant4 Collaboration.  It is provided  under  the terms  and *
-// * conditions of the Geant4 Software License,  included in the file *
-// * LICENSE and available at  http://cern.ch/geant4/license .  These *
-// * include a list of copyright holders.                             *
-// *                                                                  *
-// * Neither the authors of this software system, nor their employing *
-// * institutes,nor the agencies providing financial support for this *
-// * work  make  any representation or  warranty, express or implied, *
-// * regarding  this  software system or assume any liability for its *
-// * use.  Please see the license in the file  LICENSE  and URL above *
-// * for the full disclaimer and the limitation of liability.         *
-// *                                                                  *
-// * This  code  implementation is the result of  the  scientific and *
-// * technical work of the GEANT4 collaboration.                      *
-// * By using,  copying,  modifying or  distributing the software (or *
-// * any work based  on the software)  you  agree  to acknowledge its *
-// * use  in  resulting  scientific  publications,  and indicate your *
-// * acceptance of all terms of the Geant4 Software license.          *
-// ********************************************************************
-//
-//
-/// \file SiPINLCSteppingAction.hh
-/// \brief Definition of the SiPINLCSteppingAction class
+// 处理流程：
+// 1. 光子产生统计
+// 2. 底面贴合处理（概率 q）
+// 3. Si 界面处理（TMM 三分支）
+// 4. wallModel 调试拦截
+// 5. 侧面贴合处理（概率 p）
+// 6. 光子终止归类
 
 #ifndef SiPINLCSteppingAction_h
 #define SiPINLCSteppingAction_h 1
 
-#include "SiPINLCEventAction.hh"
-#include "globals.hh"
 #include "G4UserSteppingAction.hh"
+#include "G4ThreeVector.hh"
+#include "globals.hh"
+
+class SiPINLCEventAction;
+class G4Step;
+class G4Track;
 
 class SiPINLCSteppingAction : public G4UserSteppingAction
 {
- public:
-  SiPINLCSteppingAction(SiPINLCEventAction*);
-  ~SiPINLCSteppingAction();
+public:
+    SiPINLCSteppingAction(SiPINLCEventAction* event);
+    ~SiPINLCSteppingAction() override;
+    
+    void UserSteppingAction(const G4Step* step) override;
 
-  void UserSteppingAction(const G4Step*) override;
-
- private:
-  SiPINLCEventAction* fEventAction;
+private:
+    SiPINLCEventAction* fEventAction;
+    
+    // === 辅助方法 ===
+    
+    // 统计光子产生（闪烁/切伦科夫/GPS）
+    void CountPhotonGeneration(G4Track* track);
+    
+    // 判断位置是否在晶体底面
+    G4bool IsAtCrystalBottom(const G4ThreeVector& pos);
+    
+    // 处理底面贴合（GAGG→Si TMM）
+    // 返回 true 表示已处理
+    G4bool HandleBottomContact(G4Track* track, const G4Step* step);
+    
+    // 处理 Si 界面（grease/air→Si TMM）
+    G4bool HandleSiInterface(G4Track* track, const G4Step* step, const G4String& preVolName);
+    
+    // 处理 wallModel 调试拦截
+    G4bool HandleWallModel(G4Track* track, const G4Step* step);
+    
+    // wallModel fallback：处理漏过主拦截点的光子
+    G4bool HandleWallModelFallback(G4Track* track, const G4Step* step);
+    
+    // 处理侧面贴合（PTFE 反射）
+    G4bool HandleSideContact(G4Track* track, const G4Step* step);
+    
+    // 处理顶面贴合（PTFE 反射）
+    G4bool HandleTopContact(G4Track* track, const G4Step* step);
+    
+    // 记录探测成功
+    void RecordDetection(G4Track* track, const G4Step* step);
+    
+    // 分类光子终止原因
+    void ClassifyPhotonFate(G4Track* track, const G4String& preVolName, const G4String& postVolName);
 };
-
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 #endif

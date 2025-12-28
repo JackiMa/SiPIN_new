@@ -41,8 +41,8 @@
 # Specify style (surface or wireframe):
 #/vis/viewer/set/style wireframe
 #
-# Draw coordinate axes:
-/vis/scene/add/axes 0 0 0 0.1 m
+# Draw coordinate axes (2cm length, centered at origin):
+/vis/scene/add/axes 0 0 0 2 cm
 #
 # Draw smooth trajectories at end of event, showing trajectory points
 # as markers 2 pixels wide:
@@ -81,8 +81,10 @@
 # set the viewpoint to the negative y-axis and rotate the view to be vertical to the XOZ plane
 /vis/viewer/set/viewpointVector 0 -1 0
 /vis/viewer/set/upVector 0 0 1
+# Center the view on origin (World center)
+/vis/viewer/set/targetPoint 0 0 0 mm
 /vis/viewer/panTo 0 0
-/vis/viewer/zoom 1.2
+/vis/viewer/zoom 2.0
 
 # other control commands:
 # set the PrimaryGeneratorAction to use the particle gun

@@ -1,36 +1,16 @@
+// ============================================================================
+// SiPINLCPrimaryGeneratorMessenger.hh
+// 粒子源宏命令定义
+// ============================================================================
 //
-// ********************************************************************
-// * License and Disclaimer                                           *
-// *                                                                  *
-// * The  Geant4 software  is  copyright of the Copyright Holders  of *
-// * the Geant4 Collaboration.  It is provided  under  the terms  and *
-// * conditions of the Geant4 Software License,  included in the file *
-// * LICENSE and available at  http://cern.ch/geant4/license .  These *
-// * include a list of copyright holders.                             *
-// *                                                                  *
-// * Neither the authors of this software system, nor their employing *
-// * institutes,nor the agencies providing financial support for this *
-// * work  make  any representation or  warranty, express or implied, *
-// * regarding  this  software system or assume any liability for its *
-// * use.  Please see the license in the file  LICENSE  and URL above *
-// * for the full disclaimer and the limitation of liability.         *
-// *                                                                  *
-// * This  code  implementation is the result of  the  scientific and *
-// * technical work of the GEANT4 collaboration.                      *
-// * By using,  copying,  modifying or  distributing the software (or *
-// * any work based  on the software)  you  agree  to acknowledge its *
-// * use  in  resulting  scientific  publications,  and indicate your *
-// * acceptance of all terms of the Geant4 Software license.          *
-// ********************************************************************
+// 宏命令：
+//   /SiPINLC/source/mode 0|1        - 0=调试, 1=实验
+//   /SiPINLC/source/particle gamma  - 粒子类型
+//   /SiPINLC/source/energy 662 keV  - 能量
+//   /SiPINLC/source/position X Y Z  - 位置（调试模式）
+//   /SiPINLC/source/height 3 cm     - 源高度（实验模式）
 //
-/// \file SiPINLC/include/SiPINLCPrimaryGeneratorMessenger.hh
-/// \brief Definition of the SiPINLCPrimaryGeneratorMessenger class
-//
-//
-//
-
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+// ============================================================================
 
 #ifndef SiPINLCPrimaryGeneratorMessenger_h
 #define SiPINLCPrimaryGeneratorMessenger_h 1
@@ -40,26 +20,34 @@
 
 class SiPINLCPrimaryGeneratorAction;
 class G4UIdirectory;
+class G4UIcmdWithAnInteger;
+class G4UIcmdWithAString;
 class G4UIcmdWithADoubleAndUnit;
+class G4UIcmdWith3VectorAndUnit;
+class G4UIcmdWith3Vector;
 class G4UIcmdWithABool;
-
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 class SiPINLCPrimaryGeneratorMessenger : public G4UImessenger
 {
- public:
-  SiPINLCPrimaryGeneratorMessenger(SiPINLCPrimaryGeneratorAction*);
-  ~SiPINLCPrimaryGeneratorMessenger();
+public:
+    SiPINLCPrimaryGeneratorMessenger(SiPINLCPrimaryGeneratorAction*);
+    ~SiPINLCPrimaryGeneratorMessenger() override;
+    
+    void SetNewValue(G4UIcommand*, G4String) override;
 
-  void SetNewValue(G4UIcommand*, G4String) override;
-
- private:
-  SiPINLCPrimaryGeneratorAction* fSiPINLCAction;
-  G4UIdirectory* fGunDir;
-  G4UIcmdWithADoubleAndUnit* fPolarCmd;
-  G4UIcmdWithABool* fSetUseParticleGunCmd;
+private:
+    SiPINLCPrimaryGeneratorAction* fAction;
+    
+    G4UIdirectory* fSourceDir;
+    
+    G4UIcmdWithAnInteger*      fModeCmd;       // 模式：0=调试, 1=实验
+    G4UIcmdWithAString*        fParticleCmd;   // 粒子类型
+    G4UIcmdWithADoubleAndUnit* fEnergyCmd;     // 能量
+    G4UIcmdWith3VectorAndUnit* fPositionCmd;   // 位置
+    G4UIcmdWithADoubleAndUnit* fHeightCmd;     // 源高度（实验模式）
+    G4UIcmdWithABool*          fIsotropicCmd;  // 是否球面均匀抽样
+    G4UIcmdWith3Vector*        fDirectionCmd;  // 固定方向
+    G4UIcmdWithADoubleAndUnit* fPolarCmd;      // 偏振角（可选）
 };
-
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 #endif

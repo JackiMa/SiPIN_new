@@ -1,0 +1,28 @@
+# 测试 p/t=1 的情况（97.5%反射，2.5%吸收，朗博反射）
+# 理论上光子不应该进入 wrapper 里面
+#
+# 预期行为：
+#   - 所有光子在 crystal→air_gap 边界被拦截
+#   - 97.5% 朗博漫反射回晶体
+#   - 2.5% 被 PTFE 吸收
+#   - 统计应该显示 AbsorbedPTFE > 0，EscapedSide/Top = 0
+
+/control/verbose 0
+/run/verbose 0
+
+# 初始化
+/run/initialize
+
+# === 设置贴合率 p=t=1 ===
+/SiPINLC/geometry/sideContactRatio 1.0
+/SiPINLC/geometry/topContactRatio 1.0
+
+# 源设置：晶体中心发射光子
+/SiPINLC/source/mode 0
+/SiPINLC/source/particle opticalphoton
+/SiPINLC/source/energy 2.5 eV
+/SiPINLC/source/isotropic true
+
+# 运行 1000 个光子
+/run/beamOn 1000
+

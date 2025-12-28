@@ -1,3 +1,21 @@
+// ============================================================================
+// config.hh
+// 全局配置参数
+// ============================================================================
+//
+// 本文件包含所有全局配置参数，按功能分段组织：
+//   1. 物理过程开关
+//   2. 粒子源配置
+//   3. 世界体积
+//   4. 晶体与包覆层
+//   5. SiPIN 探测器
+//   6. 空气层与贴合率
+//   7. TMM 探测模型
+//   8. 调试/验证模式
+//   9. 直方图 ID
+//
+// ============================================================================
+
 #ifndef CONFIG_HH
 #define CONFIG_HH
 
@@ -9,189 +27,227 @@
 #include "MyMaterials.hh"
 #include "G4SystemOfUnits.hh"
 
-// 定义一个结构体来存储每一层的厚度和材料
-struct ShieldLayer {
-    G4double thickness;
-    G4Material* material;
-};
+// ============================================================================
+// 1. 物理过程开关
+// ============================================================================
 
-enum ReflectorType {
-    NONE = -1,
-    CUBE = 1,
-    HEMISPHERES = 2,
-    CYLINDER = 3,
-    TEFLON = 3,
-  };
-
-// ========= Sanity-check wall override (analytic-friendly simplified scenarios) =========
-// Implemented in SteppingAction at the crystal->sc_gap boundary.
-// Bottom face is never overridden (keeps real bottom coupling physics: air/grease).
-enum SanityWallModel {
-  SANITY_WALL_OFF = 0,
-  SANITY_WALL_SPECULAR = 1,
-  SANITY_WALL_LAMBERTIAN = 2
-};
-
-inline G4int g_sanity_wall_model = SANITY_WALL_OFF;
-inline G4double g_sanity_wall_reflectivity = 1.0; // 0..1 (used when wall_model != OFF)
-inline G4bool g_sanity_wall_apply_side = true;
-inline G4bool g_sanity_wall_apply_top = true;
-
-// surface properties
-inline G4OpticalSurface *surf_ESR = MyMaterials::surf_ESR();
-// PTFE反射率：论文中使用97.5%反射率 (2.5%透过率)
-// 采用论文基准：97.5% reflectivity（2.5% transmittance）
-inline G4OpticalSurface *surf_Hreflex = MyMaterials::surf_Teflon(0.025);
-inline G4OpticalSurface *surf_Lreflex = MyMaterials::surf_Teflon(0.4);
-
-// g_ means global_
-
-// switch
-inline G4bool g_has_opticalPhysics = true;  // 是否模拟光学过程
+inline G4bool g_has_opticalPhysics = true;   // 是否模拟光学过程
 inline G4bool g_has_cherenkov = false;       // 是否考虑切伦科夫光
 
-// ========== 调试开关：直接发射 opticalphoton（绕过 UI 命令问题） ==========
-// 设为 true 时，PrimaryGeneratorAction 会直接在晶体中心发射 opticalphoton，
-// 方向向下（-z），能量 3 eV（约 413 nm）。用于验证 P_det hook。
-// 设为 false 时，恢复正常的 gamma/electron 源逻辑。
-inline G4bool g_debug_opticalphoton = true;  // ← 调试模式：发射单色光子
+// ============================================================================
+// 2. 粒子源配置
+// ============================================================================
+// 
+// 模式说明:
+//   0 = 调试模式：在晶体中心发射粒子，球面均匀抽样
+//   1 = 实验模式：在 (0,0,z) 发射 gamma，根据晶体投影抽样角度
+//
+// 宏命令:
+//   /SiPINLC/source/mode 0|1
+//   /SiPINLC/source/particle gamma|e-|opticalphoton
+//   /SiPINLC/source/energy 662 keV
+//   /SiPINLC/source/position 0 0 0 mm  (仅调试模式)
 
-// ========== 基准源参数 ==========
-// 正常模式下（g_debug_opticalphoton=false）使用的粒子类型和能量
-// 按你的要求：GAGG 中心 662 keV 电子激发闪烁谱
-inline G4String g_primary_particle = "e-";    // 粒子类型
-inline G4double g_primary_energy = 662*keV;   // 粒子能量
+enum SourceMode {
+    SOURCE_DEBUG = 0,      // 调试模式：晶体中心，球面均匀
+    SOURCE_EXPERIMENT = 1  // 实验模式：从上方照射，投影抽样
+};
 
-inline G4String g_gdml_name = "";  // GDML文件名 ==''表示不保存GDML文件
-inline G4double g_grease_thickness = 0*mm;  // 无grease，测试底部空气层场景
-// 晶体与 SiPIN 之间如果“没有 grease”，按经验应存在一层很薄的空气层（避免晶体直接接触窗口材料）
-inline G4double g_bottom_airgap_thickness = 10*um;  // 默认 10um，可调
-inline G4double g_top_airgap_thickness = 0.1*mm;  // 顶面空气层厚度 (论文基准值100μm)
-// 侧面贴合比例 0~1, 用于概率边界法（建议默认关闭；做贴合实验时在 mac 中显式打开）
-inline G4double g_side_contact_ratio = 0.0;
+inline SourceMode g_source_mode = SOURCE_DEBUG;  // 默认调试模式
+inline G4String g_source_particle = "opticalphoton"; // 粒子类型
+inline G4double g_source_energy = 2.0 * eV;          // 能量（调试默认2eV光子）
+inline G4ThreeVector g_source_position = G4ThreeVector(0, 0, 0);  // 调试模式位置
+inline G4double g_source_height = 3 * cm;            // 实验模式：源高度（z坐标）
 
-// 晶体表面微粗糙（UNIFIED sigma_alpha, 单位 rad）
-// 0 表示理想镜面界面（Fresnel + 完全平整）；>0 表示微表面法线分布展宽（角度扩散），可打破“困光/导波”。
-inline G4double g_crystal_sigma_alpha = 0.0;  // rad
+// 方向控制
+inline G4bool g_source_isotropic = true;  // true=球面均匀抽样, false=固定方向
+inline G4ThreeVector g_source_direction = G4ThreeVector(0, 0, -1);  // 固定方向（默认向下）
 
-// SiPIN 探测概率模型（用于 grease(or airgap) → Si 界面）
-// p_det = 1 - R(λ,θ) 由你拟合 Si3N4 厚度的 TMM + 厂商 QE 得到
-// mode:
-//   0: 关闭（保持"几何到达就计数+kill"的旧行为，仅用于debug）
-//   1: 常数 p_det = g_sipin_pdet_const（单元验证用）
-//   2: CSV 查表 p_det(λ_nm, θ_deg)（真实模型，三分支：反射/探测/IQE损失）
-inline G4int g_sipin_pdet_mode = 2;  // 1=常数模式, 2=CSV查表
-inline G4double g_sipin_pdet_const = 1.0;  // 常数模式参数（mode=2时不用）
-
-// TMM 表文件路径（mode=2 时使用）
-// 注意：路径相对于运行时的工作目录（通常是 build/）
-inline G4String g_sipin_pdet_csv_air = "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_air_improved.csv";
-inline G4String g_sipin_pdet_csv_grease = "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_grease_improved.csv";
-inline G4String g_sipin_pdet_csv_gagg = "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_gagg_improved.csv";
-// 旧版兼容（mode=2 且 preVolume 不明确时的 fallback）
-inline G4String g_sipin_pdet_csv = "spectrum/sipin_pdet_dummy.csv";  // CSV 查表文件 (legacy)
-
-// 内量子效率 IQE：吸收后产生光电子的概率（典型值 0.9739）
-inline G4double g_sipin_iqe = 0.9739;
-
-// 底面贴合概率 q（无 grease 时使用）
-// q=1: 晶体完全贴合 Si（GAGG→Si TMM）
-// q=0: 晶体与 Si 之间有空气层（GAGG→Air Fresnel + Air→Si TMM）
-inline G4double g_bottom_contact_ratio = 0.0;
-
-// Si 界面反射类型：1.0 = 纯镜面反射, 0.0 = 纯漫反射
-inline G4double g_si_specular_fraction = 1.0;
-
-// 防止 p_det 很小/为0 时光子在 Si 界面附近来回反射导致运行时间爆炸
-// 该上限只对 pdetMode!=0 的"手动反射模型"生效；超过后直接 kill（视为未探测到）
-inline G4int g_sipin_max_interface_hits = 20000;
+// ============================================================================
+// 3. 世界体积
+// ============================================================================
 /*
         ↑ z
         |
-        |                *       -- Source
+        |                *       -- Source (实验模式)
         |            _________
-        |            |   ■   |    -- Scintillator(wrapper+crystal)
-        |———→ x   =============== -- sipin(window&si)
-     y↙              ceramics
+        |            |   ■   |    -- Scintillator (wrapper + crystal)
+        |———→ x   =============== -- SiPIN (si + ceramics)
+     y↙              
 */
-// world
+
 inline G4double g_worldX = 4 * cm;
 inline G4double g_worldY = 4 * cm;
 inline G4double g_worldZ = 3 * cm;
-inline G4Material *g_world_material = MyMaterials::Air();
+inline G4Material* g_world_material = MyMaterials::Air();
 
-// sipin = si(active) + ceramics(substrate)
-// 顶面直接是 Si，与 grease / bottom airgap 相接触。
-// 说明：此前的 sipin_window 是为了表示“保护窗/封装层”，但你当前物理假设中该层可忽略，
-// 因此这里将界面简化为 grease(or airgap) → Si。
-inline G4String gN_sipin_si = "sipin_si";
-inline G4String gN_sipin_ceramics = "sipin_ceramics";
-inline G4double g_sipin_X = 1 * cm;
-inline G4double g_sipin_Y = 1 * cm;
-inline G4double g_si_thickness = 0.3*mm; // TBD
-inline G4double g_ceramics_thickness = 1*mm; // TBD
-inline G4double g_sipin_thickness = g_si_thickness + g_ceramics_thickness;
-inline G4ThreeVector g_sipin_pos = G4ThreeVector(0, 0, -0.5*g_worldZ + 0.5*g_sipin_thickness + 1*mm); 
-inline G4Material *g_si_material = MyMaterials::Silicon(); // TBD
-// inline G4Material *g_si_material = MyMaterials::Air(); // TBD
-inline G4Material *g_ceramics = MyMaterials::PVC();
+// ============================================================================
+// 4. 晶体与包覆层
+// ============================================================================
 
-// scintillator = crystal + wrapper
-// 闪烁体以wrapper为母体，包含crystal子体。wrapper可以是反光罩也可以是紧贴晶体的封装
-inline G4String gN_sc_wrapper = "Scintillator_wrapper";
-inline G4String gN_sc_crystal = "Scintillator_crystal";
-// inline ReflectorType g_wrapper_Type = CYLINDER; // 反光罩类型
-inline ReflectorType g_wrapper_Type = TEFLON; // 反光罩类型
-inline G4double g_gap_thickness = 0.1*mm;
-inline G4double g_wrapper_thickness = 1*mm;
-inline G4double g_crystalX = 0.5 * cm;  
-inline G4double g_crystalY = 0.5 * cm;
-inline G4double g_crystalZ = 0.5 * cm;                                                  
-inline G4Material *g_wrapper_material = MyMaterials::PVC(); 
+// --- 体积名称（必须与 DetectorConstruction 中创建的名称一致）---
+inline G4String gN_scintillator = "Scintillator";  // 外层 PTFE 包覆
+inline G4String gN_air_gap = "air_gap";            // 晶体周围空气层
+inline G4String gN_sc_crystal = "crystal";         // 晶体
+inline G4String gN_bottom_gap = "bottom_gap";      // 底部间隙层（air 或 grease）
 
-// 吸收长度缩放因子（用于 analytic_check2 场景验证）
-// 1.0 = 正常吸收; 10.0 = 吸收长度 ×10（弱化吸收）; 100.0 = 几乎无吸收
+// --- 晶体尺寸 ---
+inline G4double g_crystalX = 5 * mm;
+inline G4double g_crystalY = 5 * mm;
+inline G4double g_crystalZ = 5 * mm;
+
+// --- 晶体材料 ---
+// 注意：材料在 DetectorConstruction 中根据 g_absorption_scale 动态创建
+inline G4Material* g_crystal_material = nullptr;
+
+// --- PTFE 包覆层 ---
+inline G4double g_wrapper_thickness = 1 * mm;         // PTFE 壳体厚度
+inline G4Material* g_wrapper_material = MyMaterials::PVC();
+
+// PTFE 表面：97.5% 反射率（2.5% 透过率）
+inline G4OpticalSurface* surf_Hreflex = MyMaterials::surf_Teflon(0.025);
+
+// --- 晶体表面粗糙度 ---
+// UNIFIED sigma_alpha (rad)：0 = 理想平整，>0 = 微表面法线展宽
+inline G4double g_crystal_sigma_alpha = 0.0;
+
+// --- 吸收长度缩放（用于验证实验）---
+// 1.0 = 正常; 100.0 = 几乎无吸收
 inline G4double g_absorption_scale = 1.0;
 
-// 晶体材料（将在 DetectorConstruction 中根据 g_absorption_scale 动态创建）
-// inline G4Material *g_crystal_material = MyMaterials::PVC(); 
-// inline G4Material *g_crystal_material = MyMaterials::LuAG_Ce(); 
-inline G4Material *g_crystal_material = nullptr;  // 将在 DetectorConstruction 中初始化
-// inline G4Material *g_crystal_material = MyMaterials::LYSO(35000, 1, -1); 
-// inline G4Material *g_crystal_material = MyMaterials::BGO(8000, 1, -1); 
-// inline G4Material *g_crystal_material = MyMaterials::CsI_Tl(30000, 1, -1); 
+// ============================================================================
+// 5. SiPIN 探测器
+// ============================================================================
 
-// Grease 尺寸应与晶体底面匹配（不能超出 gap 底面开口）
-inline G4double g_grease_X = g_crystalX;  
-inline G4double g_grease_Y = g_crystalY;
-inline G4Material *g_grease_material = MyMaterials::OpticalGrease(); 
+// --- 体积名称 ---
+inline G4String gN_sipin_si = "sipin_si";
+inline G4String gN_sipin_ceramics = "sipin_ceramics";
 
-// data recording
-inline G4int gID_H1_sc_wl; // 闪烁体发光的光谱
-inline G4int gID_H1_ch_wl; // 所有材料切伦科夫光的光谱
-inline G4int gID_H1_sipin_wl; // 光子打到光阴极上的光谱
-inline G4int gID_H1_sc_ed; // 闪烁体中的能量沉积
-inline G4int gID_H1_sipin_LC;  // 每一次事件收集的光子数
+// --- 尺寸 ---
+inline G4double g_sipin_X = 1 * cm;
+inline G4double g_sipin_Y = 1 * cm;
+inline G4double g_si_thickness = 0.3 * mm;
+inline G4double g_ceramics_thickness = 1 * mm;
+inline G4double g_sipin_thickness = g_si_thickness + g_ceramics_thickness;
 
-inline G4int gID_H1_photon_posY0;
-inline G4int gID_H1_photon_posYX;
-inline G4int gID_H2_source_pos;
-inline G4int gID_H2_photon_pos;
+// --- 材料 ---
+inline G4Material* g_si_material = MyMaterials::Silicon();
+inline G4Material* g_ceramics = MyMaterials::PVC();
 
-// === 论文所需的新增统计量 ===
-inline G4int gID_H1_sipin_theta;     // 光子到达SiPIN的入射角分布 (度)
-inline G4int gID_H1_sipin_hitCount;  // 每个光子撞击SiPIN的次数分布
-inline G4int gID_H1_escape_channel;  // 光子逃逸/损失通道分类 (0:被晶体吸收, 1:从顶面逃逸, 2:从侧面逃逸, 3:被PTFE吸收, 4:其他)
-inline G4int gID_H1_photon_generated; // 每事件产生的闪烁光子数
-inline G4int gID_H1_photon_pathlength; // 光子在晶体内的总路程 (mm)，用于理解自吸收效应
+// --- 位置（在 DetectorConstruction 中计算）---
+inline G4ThreeVector g_sipin_pos = G4ThreeVector(0, 0, 0);
 
-// Sanity-check helper: wall hit count (crystal side/top override)
-inline G4int gID_H1_wall_hitCount; // number of wall interactions per photon (side/top only)
+// ============================================================================
+// 6. 空气层与贴合率配置
+// ============================================================================
 
+// --- 底部间隙层（晶体与 SiPIN 之间）---
+enum BottomGapMaterial {
+    BOTTOM_GAP_AIR = 0,
+    BOTTOM_GAP_GREASE = 1
+};
+inline BottomGapMaterial g_bottom_gap_material = BOTTOM_GAP_GREASE;  // 默认硅脂
+inline G4double g_bottom_gap_thickness = 10 * um;
+inline G4Material* g_grease_material = MyMaterials::OpticalGrease();
+inline G4Material* g_air_material = MyMaterials::Air();
 
-// source
-inline G4double g_source_scale = 1; // 源的尺度是scintillator投影的若干倍
+// --- 空气层厚度 ---
+inline G4double g_top_airgap_thickness = 10 * um;    // 顶面（晶体-PTFE间）
+inline G4double g_side_airgap_thickness = 10 * um;   // 侧面（晶体-PTFE间）
 
-// other
-inline G4String gN_outfile = ""; // 输出文件名
+// --- 贴合率（概率边界法）---
+// p: 侧面贴合 PTFE 的概率（绕过侧面空气层）
+// t: 顶面贴合 PTFE 的概率（绕过顶面空气层）
+// q: 底面贴合 Si 的概率（无 grease 时绕过底部空气层）
+inline G4double g_side_contact_ratio = 0.0;    // p ∈ [0,1]
+inline G4double g_top_contact_ratio = 0.0;     // t ∈ [0,1]
+inline G4double g_bottom_contact_ratio = 0.0;  // q ∈ [0,1]
+
+// ============================================================================
+// 7. TMM 探测模型（Si 界面处理）
+// ============================================================================
+// 
+// p_det = 1 - R(λ,θ)：光子进入 Si 的概率
+// 
+// 模式:
+//   0: 关闭（hit Si 即计数+kill，仅验证用）
+//   1: 常数 p_det
+//   2: CSV 查表 p_det(λ_nm, θ_deg)
+
+inline G4int g_sipin_pdet_mode = 2;  // 0=off, 1=const, 2=csv
+
+// --- 常数模式参数 ---
+inline G4double g_sipin_pdet_const = 1.0;
+
+// --- CSV 表文件路径（相对于 build/）---
+inline G4String g_sipin_pdet_csv_air = 
+    "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_air_improved.csv";
+inline G4String g_sipin_pdet_csv_grease = 
+    "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_grease_improved.csv";
+inline G4String g_sipin_pdet_csv_gagg = 
+    "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_gagg_improved.csv";
+
+// --- IQE（内量子效率）---
+inline G4double g_sipin_iqe = 0.9739;
+
+// --- Si 界面反射类型 ---
+// 1.0 = 纯镜面反射, 0.0 = 纯漫反射
+inline G4double g_si_specular_fraction = 1.0;
+
+// --- 安全上限：最大 Si 界面撞击次数 ---
+inline G4int g_sipin_max_interface_hits = 20000;
+
+// ============================================================================
+// 8. 调试/验证模式（Sanity Check）
+// ============================================================================
+//
+// wallModel: 强制侧面/顶面反射（用于解析验证场景）
+// 底面不受影响（保持真实的底部耦合物理）
+
+enum SanityWallModel {
+    SANITY_WALL_OFF = 0,       // 关闭（正常物理）
+    SANITY_WALL_SPECULAR = 1,  // 镜面反射
+    SANITY_WALL_LAMBERTIAN = 2 // 朗伯漫反射
+};
+
+inline G4int g_sanity_wall_model = SANITY_WALL_OFF;
+inline G4double g_sanity_wall_reflectivity = 1.0;  // 壁面反射率 [0,1]
+inline G4bool g_sanity_wall_apply_side = true;     // 应用到侧面
+inline G4bool g_sanity_wall_apply_top = true;      // 应用到顶面
+
+// ============================================================================
+// 9. 直方图 ID（在 RunAction 中分配）
+// ============================================================================
+
+// --- 光谱 ---
+inline G4int gID_H1_sc_wl;      // 闪烁光谱
+inline G4int gID_H1_ch_wl;      // 切伦科夫光谱
+inline G4int gID_H1_sipin_wl;   // 探测到的光子波长
+
+// --- 能量沉积 ---
+inline G4int gID_H1_sc_ed;      // 晶体能量沉积
+
+// --- 光收集 ---
+inline G4int gID_H1_sipin_LC;   // 每事件探测光子数
+
+// --- 位置分布 ---
+inline G4int gID_H1_photon_posY0;   // Y=0 切面上的 X 分布
+inline G4int gID_H1_photon_posYX;   // Y=X 对角线上的分布
+inline G4int gID_H2_source_pos;     // 源位置 2D
+inline G4int gID_H2_photon_pos;     // 探测位置 2D
+
+// --- 论文所需统计量 ---
+inline G4int gID_H1_sipin_theta;       // 入射角分布 (deg)
+inline G4int gID_H1_sipin_hitCount;    // 每光子撞击次数
+inline G4int gID_H1_escape_channel;    // 逃逸/损失通道分类
+inline G4int gID_H1_photon_generated;  // 每事件产生光子数
+inline G4int gID_H1_photon_pathlength; // 晶体内路程 (mm)
+inline G4int gID_H1_wall_hitCount;     // wallModel 撞墙次数
+
+// ============================================================================
+// 10. 其他
+// ============================================================================
+
+inline G4String gN_outfile = "";  // 输出文件名
+
 #endif // CONFIG_HH

@@ -1,22 +1,29 @@
-# Scenario C-Air: PTFE R=97.5% + Air 耦合
-# 理论: ε_col = p*s / (p*s + (1-p)*(1-R)) ≈ 0.698
-# 壁面：97.5% 朗伯反射（wallModel=2, R=0.975）
+# Scenario C-Air: PTFE R=97.5% + Air coupling
+# Theory: ε_col = p*s / (p*s + (1-p)*(1-R)) ≈ 0.698
+# Wall: 97.5% Lambertian reflection (wallModel=2, R=0.975)
 /control/verbose 0
 /run/verbose 0
 /tracking/verbose 0
+
+# SiPIN configuration
 /SiPINLC/sipin/pdetMode 0
-/SiPINLC/geometry/greaseThickness 0.0 mm
-/SiPINLC/geometry/bottomAirGap 10 um
-/SiPINLC/geometry/topAirGap 0.10 mm
-/SiPINLC/geometry/sideGap 0.10 mm
+
+# Geometry: Air gaps
+/SiPINLC/geometry/bottomGap 10 um
+/SiPINLC/geometry/bottomGapMaterial 0
+/SiPINLC/geometry/topAirGap 100 um
+/SiPINLC/geometry/sideAirGap 100 um
 /SiPINLC/geometry/sideContactRatio 0.0
 /SiPINLC/geometry/crystalSigmaAlpha 0.0 rad
-# 禁用晶体吸收（吸收长度 ×100）
+
+# Disable crystal absorption (absorption length ×100)
 /SiPINLC/material/absorptionScale 100.0
-# wallModel=2: 朗伯反射; wallReflectivity=0.975: 97.5% 反射
+
+# wallModel=2: Lambertian; wallReflectivity=0.975: 97.5% reflection
 /SiPINLC/sanity/wallModel 2
 /SiPINLC/sanity/wallReflectivity 0.975
 /SiPINLC/sanity/wallApplySide true
 /SiPINLC/sanity/wallApplyTop true
+
 /run/initialize
 /run/beamOn 10000

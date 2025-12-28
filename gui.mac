@@ -9,40 +9,79 @@
 #
 # Run menu :
 /gui/addMenu run Run
-/gui/addButton run "initialize (after rebuild)" "/run/initialize"
 /gui/addButton run "beamOn 1" "/run/beamOn 1"
 /gui/addButton run "beamOn 10" "/run/beamOn 10"
 /gui/addButton run "beamOn 100" "/run/beamOn 100"
+/gui/addButton run "beamOn 1000" "/run/beamOn 1000"
+/gui/addButton run "---" ""
 /gui/addButton run "Rebuild geometry" "/SiPINLC/geometry/rebuild"
-/gui/addButton run "Vis refresh after rebuild" "/control/execute vis_after_rebuild.mac"
-/gui/addButton run "Apply geometry + redraw (after parameter change)" "/control/execute apply_geometry_and_redraw.mac"
 #
-# Gun menu :
-/gui/addMenu gun Gun
-/gui/addButton gun "550 nm"   "/gun/energy 2.254 eV"
-/gui/addButton gun "1 keV"   "/gun/energy 1 keV"
-/gui/addButton gun "10 keV"   "/gun/energy 10 keV"
-/gui/addButton gun "30 keV"   "/gun/energy 30 keV"
-/gui/addButton gun "100 keV"   "/gun/energy 100 keV"
-/gui/addButton gun "500 keV"   "/gun/energy 500 keV"
-/gui/addButton gun "1 MeV"   "/gun/energy 1 MeV"
-/gui/addButton gun "50 MeV"  "/gun/energy 50 MeV"
+# Source menu (NEW - 粒子源控制):
+/gui/addMenu source Source
+/gui/addButton source "=== Mode ===" ""
+/gui/addButton source "Debug mode (crystal center)"   "/SiPINLC/source/mode 0"
+/gui/addButton source "Experiment mode (gamma from above)" "/SiPINLC/source/mode 1"
+/gui/addButton source "=== Particle (debug mode) ===" ""
+/gui/addButton source "opticalphoton" "/SiPINLC/source/particle opticalphoton"
+/gui/addButton source "e-" "/SiPINLC/source/particle e-"
+/gui/addButton source "gamma" "/SiPINLC/source/particle gamma"
+/gui/addButton source "=== Energy ===" ""
+/gui/addButton source "2.0 eV (620 nm)" "/SiPINLC/source/energy 2.0 eV"
+/gui/addButton source "2.25 eV (550 nm)" "/SiPINLC/source/energy 2.25 eV"
+/gui/addButton source "2.48 eV (500 nm)" "/SiPINLC/source/energy 2.48 eV"
+/gui/addButton source "3.0 eV (413 nm)" "/SiPINLC/source/energy 3.0 eV"
+/gui/addButton source "662 keV" "/SiPINLC/source/energy 662 keV"
+/gui/addButton source "=== Position (debug mode) ===" ""
+/gui/addButton source "Crystal center (0,0,0)" "/SiPINLC/source/position 0 0 0 mm"
+/gui/addButton source "Crystal top (+2.5mm)" "/SiPINLC/source/position 0 0 2.5 mm"
+/gui/addButton source "Crystal bottom (-2.5mm)" "/SiPINLC/source/position 0 0 -2.5 mm"
+/gui/addButton source "Near Si surface (-3mm)" "/SiPINLC/source/position 0 0 -3 mm"
+/gui/addButton source "=== Height (experiment mode) ===" ""
+/gui/addButton source "1 cm" "/SiPINLC/source/height 1 cm"
+/gui/addButton source "2 cm" "/SiPINLC/source/height 2 cm"
+/gui/addButton source "3 cm" "/SiPINLC/source/height 3 cm"
+#
+# Gun menu (legacy - direct G4 gun commands):
+/gui/addMenu gun Gun(legacy)
+/gui/addButton gun "--- Particle ---" ""
 /gui/addButton gun "opticalphoton"      "/gun/particle opticalphoton"
 /gui/addButton gun "e-"      "/gun/particle e-"
-/gui/addButton gun "pi0"     "/gun/particle pi0"
-/gui/addButton gun "pi+"     "/gun/particle pi+"
-/gui/addButton gun "neutron" "/gun/particle neutron"
-/gui/addButton gun "proton"  "/gun/particle proton"
 /gui/addButton gun "gamma"  "/gun/particle gamma"
+/gui/addButton gun "proton"  "/gun/particle proton"
+/gui/addButton gun "--- Energy ---" ""
+/gui/addButton gun "550 nm (2.254 eV)"   "/gun/energy 2.254 eV"
+/gui/addButton gun "530 nm (2.34 eV)"   "/gun/energy 2.34 eV"
+/gui/addButton gun "500 nm (2.48 eV)"   "/gun/energy 2.48 eV"
+/gui/addButton gun "662 keV"   "/gun/energy 662 keV"
+/gui/addButton gun "1 MeV"   "/gun/energy 1 MeV"
 #
-
+# Direction menu (auto-switches to fixed direction mode):
+/gui/addMenu dir Direction
+/gui/addButton dir "=== Isotropic ===" ""
+/gui/addButton dir "Sphere uniform (reset)" "/SiPINLC/source/isotropic true"
+/gui/addButton dir "=== Z direction ===" ""
+/gui/addButton dir "Down (-Z)"   "/SiPINLC/source/direction 0 0 -1"
+/gui/addButton dir "Up (+Z)"     "/SiPINLC/source/direction 0 0 1"
+/gui/addButton dir "=== XOZ plane (theta from -Z) ===" ""
+/gui/addButton dir "0 deg (down)"   "/SiPINLC/source/direction 0 0 -1"
+/gui/addButton dir "15 deg"   "/SiPINLC/source/direction 0.259 0 -0.966"
+/gui/addButton dir "30 deg"   "/SiPINLC/source/direction 0.5 0 -0.866"
+/gui/addButton dir "45 deg"   "/SiPINLC/source/direction 0.707 0 -0.707"
+/gui/addButton dir "60 deg"   "/SiPINLC/source/direction 0.866 0 -0.5"
+/gui/addButton dir "75 deg"   "/SiPINLC/source/direction 0.966 0 -0.259"
+/gui/addButton dir "90 deg (+X)" "/SiPINLC/source/direction 1 0 0"
+/gui/addButton dir "=== Side faces ===" ""
+/gui/addButton dir "+X"   "/SiPINLC/source/direction 1 0 0"
+/gui/addButton dir "-X"   "/SiPINLC/source/direction -1 0 0"
+/gui/addButton dir "+Y"   "/SiPINLC/source/direction 0 1 0"
+/gui/addButton dir "-Y"   "/SiPINLC/source/direction 0 -1 0"
+#
 # Viewer menu :
 /gui/addMenu viewer Viewer
 /gui/addButton viewer "Set style surface" "/vis/viewer/set/style surface"
 /gui/addButton viewer "Set style wireframe" "/vis/viewer/set/style wireframe"
-/gui/addButton viewer "Redraw geometry (/vis/drawVolume)" "/vis/drawVolume"
-/gui/addButton viewer "Refresh viewer" "/vis/viewer/refresh"
-/gui/addButton viewer "Update viewer (interaction or end-of-file)" "/vis/viewer/update"
-/gui/addButton viewer "Flush viewer (= refresh + update)" "/vis/viewer/flush"
-/gui/addButton viewer "Update scene" "/vis/scene/notifyHandlers"
+/gui/addButton viewer "---" ""
+/gui/addButton viewer "Redraw geometry" "/vis/drawVolume"
+/gui/addButton viewer "Flush viewer" "/vis/viewer/flush"
+/gui/addButton viewer "Center view on origin" "/vis/viewer/set/targetPoint 0 0 0 mm"
 #

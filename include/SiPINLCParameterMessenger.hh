@@ -1,8 +1,6 @@
 //
-// ********************************************************************
-// * SiPINLCParameterMessenger.hh
-// * Messenger class for controlling simulation parameters via MAC
-// ********************************************************************
+// SiPINLCParameterMessenger.hh
+// 参数控制宏命令
 //
 
 #ifndef SiPINLCParameterMessenger_h
@@ -19,9 +17,6 @@ class G4UIcmdWithAnInteger;
 class G4UIcmdWithAString;
 class G4UIcmdWithoutParameter;
 
-/// Messenger class for controlling simulation parameters
-/// Allows parameter scanning via MAC scripts
-
 class SiPINLCParameterMessenger : public G4UImessenger
 {
 public:
@@ -31,46 +26,46 @@ public:
     void SetNewValue(G4UIcommand*, G4String) override;
 
 private:
-    // Directory
+    // Directories
     G4UIdirectory* fSiPINLCDir;
     G4UIdirectory* fGeometryDir;
     G4UIdirectory* fMaterialDir;
     G4UIdirectory* fSipinDir;
     G4UIdirectory* fSanityDir;
 
-    // Geometry commands
-    G4UIcmdWithADoubleAndUnit* fGreaseThicknessCmd;
-    G4UIcmdWithADoubleAndUnit* fBottomAirGapCmd;
-    G4UIcmdWithADoubleAndUnit* fTopAirGapCmd;
-    G4UIcmdWithADoubleAndUnit* fSideGapCmd;
-    G4UIcmdWithADoubleAndUnit* fCrystalSigmaAlphaCmd; // UNIFIED sigma_alpha (rad)
-    G4UIcmdWithABool* fSideContactCmd;  // true=贴合, false=有空气层
-    G4UIcmdWithADouble* fSideContactRatioCmd; // 0~1 概率边界法（贴合比例）
-    G4UIcmdWithoutParameter* fRebuildGeometryCmd; // rebuild geometry when parameters changed at Idle
+    // Geometry: Crystal dimensions (single command)
+    G4UIcmdWithAString* fCrystalXYZCmd;
     
-    // Material commands
-    G4UIcmdWithADouble* fAbsorptionScaleCmd;  // 晶体吸收长度缩放系数
-    G4UIcmdWithADoubleAndUnit* fEffectiveAbsLengthCmd;  // 等效吸收长度
-    G4UIcmdWithADouble* fPTFEReflectivityCmd;  // PTFE反射率
+    // Geometry: Air gaps
+    G4UIcmdWithADoubleAndUnit* fTopAirGapCmd;
+    G4UIcmdWithADoubleAndUnit* fSideAirGapCmd;
+    G4UIcmdWithADoubleAndUnit* fBottomGapCmd;
+    G4UIcmdWithAnInteger* fBottomGapMaterialCmd;
+    
+    // Geometry: Surface
+    G4UIcmdWithADoubleAndUnit* fCrystalSigmaAlphaCmd;
+    G4UIcmdWithADouble* fSideContactRatioCmd;
+    G4UIcmdWithADouble* fTopContactRatioCmd;
+    
+    // Geometry: Rebuild
+    G4UIcmdWithoutParameter* fRebuildGeometryCmd;
+    
+    // Material
+    G4UIcmdWithADouble* fAbsorptionScaleCmd;
 
-    // SiPIN PDE/TMM boundary model
-    G4UIcmdWithAnInteger* fSipinPdetModeCmd;     // 0/1/2
-    G4UIcmdWithADouble*   fSipinPdetConstCmd;    // const p_det
-    G4UIcmdWithAString*   fSipinPdetFileCmd;     // CSV file (legacy)
-    G4UIcmdWithAString*   fSipinPdetFileAirCmd;    // CSV file for Air→Si
-    G4UIcmdWithAString*   fSipinPdetFileGreaseCmd; // CSV file for Grease→Si
-    G4UIcmdWithAString*   fSipinPdetFileGaggCmd;   // CSV file for GAGG→Si
-    G4UIcmdWithADouble*   fSipinIqeCmd;            // Internal Quantum Efficiency
-    G4UIcmdWithADouble*   fBottomContactRatioCmd;  // Bottom contact probability q
-    G4UIcmdWithADouble*   fSiSpecularFractionCmd;  // Si reflection type (1=specular, 0=diffuse)
-    G4UIcmdWithAnInteger* fSipinMaxInterfaceHitsCmd; // safety cap
+    // SiPIN
+    G4UIcmdWithAnInteger* fSipinPdetModeCmd;
+    G4UIcmdWithADouble* fSipinPdetConstCmd;
+    G4UIcmdWithADouble* fSipinIqeCmd;
+    G4UIcmdWithADouble* fBottomContactRatioCmd;
+    G4UIcmdWithADouble* fSiSpecularFractionCmd;
+    G4UIcmdWithAnInteger* fSipinMaxInterfaceHitsCmd;
 
-    // Sanity-check wall override (analytic-friendly)
-    G4UIcmdWithAnInteger* fSanityWallModelCmd;        // 0(off)/1(specular)/2(lambertian)
-    G4UIcmdWithADouble*   fSanityWallReflectivityCmd; // 0..1
-    G4UIcmdWithABool*     fSanityWallApplySideCmd;    // apply to side faces
-    G4UIcmdWithABool*     fSanityWallApplyTopCmd;     // apply to top face
+    // Sanity wall override
+    G4UIcmdWithAnInteger* fSanityWallModelCmd;
+    G4UIcmdWithADouble* fSanityWallReflectivityCmd;
+    G4UIcmdWithABool* fSanityWallApplySideCmd;
+    G4UIcmdWithABool* fSanityWallApplyTopCmd;
 };
 
 #endif
-

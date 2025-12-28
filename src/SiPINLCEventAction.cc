@@ -1,34 +1,5 @@
-//
-// ********************************************************************
-// * License and Disclaimer                                           *
-// *                                                                  *
-// * The  Geant4 software  is  copyright of the Copyright Holders  of *
-// * the Geant4 Collaboration.  It is provided  under  the terms  and *
-// * conditions of the Geant4 Software License,  included in the file *
-// * LICENSE and available at  http://cern.ch/geant4/license .  These *
-// * include a list of copyright holders.                             *
-// *                                                                  *
-// * Neither the authors of this software system, nor their employing *
-// * institutes,nor the agencies providing financial support for this *
-// * work  make  any representation or  warranty, express or implied, *
-// * regarding  this  software system or assume any liability for its *
-// * use.  Please see the license in the file  LICENSE  and URL above *
-// * for the full disclaimer and the limitation of liability.         *
-// *                                                                  *
-// * This  code  implementation is the result of  the  scientific and *
-// * technical work of the GEANT4 collaboration.                      *
-// * By using,  copying,  modifying or  distributing the software (or *
-// * any work based  on the software)  you  agree  to acknowledge its *
-// * use  in  resulting  scientific  publications,  and indicate your *
-// * acceptance of all terms of the Geant4 Software license.          *
-// ********************************************************************
-//
-/// \file optical/SiPINLC/src/SiPINLCEventAction.cc
-/// \brief Implementation of the SiPINLCEventAction class
-//
-//
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+// SiPINLCEventAction.cc
+// 事件级统计和光子追踪
 
 #include "SiPINLCEventAction.hh"
 #include "SiPINLCRun.hh"
@@ -44,150 +15,291 @@
 #include "CustomScorer.hh"
 #include "config.hh"
 
+#include <iostream>
+#include <iomanip>
+
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+
 SiPINLCEventAction::SiPINLCEventAction()
     : G4UserEventAction()
 {
 }
 
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
-SiPINLCEventAction::~SiPINLCEventAction() {}
-
-
-G4THitsMap<G4double>* SiPINLCEventAction::GetHitsCollection(G4int hcID,
-                                  const G4Event* event) const
+SiPINLCEventAction::~SiPINLCEventAction()
 {
-  auto hitsCollection
-    = static_cast<G4THitsMap<G4double>*>(
-        event->GetHCofThisEvent()->GetHC(hcID));
-
-  if ( ! hitsCollection ) {
-    G4ExceptionDescription msg;
-    msg << "Cannot access hitsCollection ID " << hcID;
-    G4Exception("EventAction::GetHitsCollection()",
-      "MyCode0003", FatalException, msg);
-  }
-
-  return hitsCollection;
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+
+G4THitsMap<G4double>* SiPINLCEventAction::GetHitsCollection(G4int hcID,
+                                                             const G4Event* event) const
+{
+    auto hitsCollection = static_cast<G4THitsMap<G4double>*>(
+        event->GetHCofThisEvent()->GetHC(hcID));
+
+    if (!hitsCollection) {
+        G4ExceptionDescription msg;
+        msg << "Cannot access hitsCollection ID " << hcID;
+        G4Exception("EventAction::GetHitsCollection()",
+                    "MyCode0003", FatalException, msg);
+    }
+
+    return hitsCollection;
+}
 
 G4double SiPINLCEventAction::GetSum(G4THitsMap<G4double>* hitsMap) const
 {
-  G4double sumValue = 0.;
-  for ( auto it : *hitsMap->GetMap() ) {
-    // hitsMap->GetMap() returns the map of std::map<G4int, G4double*>
-    sumValue += *(it.second);
-  }
-  return sumValue;
-}
-
-
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
-void SiPINLCEventAction::BeginOfEventAction(const G4Event *)
-{
-  fLightCollection = 0;
-  fPhotonGenerated = 0;
-  fCherenkovGenerated = 0;
-  fEscapeAbsorbed = 0;
-  fEscapeTopAir = 0;
-  fEscapeSideAir = 0;
-  fEscapePTFE = 0;
-  fEscapeGrease = 0;
-  fEscapeOther = 0;
-  fLossIQE = 0;
-  fThetaSumDeg = 0.0;
-  fThetaCount = 0;
-  photonHitCount.clear();
-  photonPathInCrystal.clear();
+    G4double sumValue = 0.;
+    for (auto it : *hitsMap->GetMap()) {
+        sumValue += *(it.second);
+    }
+    return sumValue;
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
-void SiPINLCEventAction::EndOfEventAction(const G4Event *event)
+
+void SiPINLCEventAction::BeginOfEventAction(const G4Event*)
 {
-  auto analysisManager = G4AnalysisManager::Instance();
+    // 重置计数器
+    fLightCollection = 0;
+    fPhotonGenerated = 0;
+    fCherenkovGenerated = 0;
+    fEscapeAbsorbed = 0;
+    fEscapeTopAir = 0;
+    fEscapeSideAir = 0;
+    fEscapePTFE = 0;
+    fEscapeGrease = 0;
+    fEscapeOther = 0;
+    fLossIQE = 0;
+    fThetaSumDeg = 0.0;
+    fThetaCount = 0;
+    
+    // 清空追踪数据
+    photonHitCount.clear();
+    photonPathInCrystal.clear();
+    processedTrackIDs.clear();
+    
+    // 清空光子追踪系统
+    generatedTrackIDs.clear();
+    photonFate.clear();
+    photonHistory.clear();
+    fTrackedPhotonCount = 0;
+}
 
-  // 统计放射源的能谱
-  // G4PrimaryVertex* primaryVertex = event->GetPrimaryVertex();
-  // if (primaryVertex) {
-  //     G4PrimaryParticle* primaryParticle = primaryVertex->GetPrimary();
-  //     if (primaryParticle) {
-  //         G4double energy = primaryParticle->GetKineticEnergy();
-  //         analysisManager->FillNtupleDColumn(0, 0, energy);
-  //     }
-  // }
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
-  fEdepInCrystal = G4SDManager::GetSDMpointer()->GetCollectionID(gN_sc_crystal+"/Edep");
-  auto EdepInCrystal = GetSum(GetHitsCollection(fEdepInCrystal, event));
-  analysisManager->FillH1(gID_H1_sc_ed, EdepInCrystal);
-  analysisManager->FillH1(gID_H1_sipin_LC, fLightCollection);
-  
-  // === 论文所需：填充撞击次数分布直方图 ===
-  for (const auto& pair : photonHitCount) {
-    analysisManager->FillH1(gID_H1_sipin_hitCount, pair.second);
-  }
-  
-  // === 论文所需：填充光子在晶体内路程分布直方图 ===
-  for (const auto& pair : photonPathInCrystal) {
-    analysisManager->FillH1(gID_H1_photon_pathlength, pair.second / mm);  // 转换为mm
-  }
-  
-  // === 论文所需：填充逃逸通道统计直方图 ===
-  // 通道编码: 0=被晶体吸收, 1=从顶面逃逸, 2=从侧面逃逸, 3=被PTFE吸收, 4=其他
-  if (fEscapeAbsorbed > 0) analysisManager->FillH1(gID_H1_escape_channel, 0, fEscapeAbsorbed);
-  if (fEscapeTopAir > 0) analysisManager->FillH1(gID_H1_escape_channel, 1, fEscapeTopAir);
-  if (fEscapeSideAir > 0) analysisManager->FillH1(gID_H1_escape_channel, 2, fEscapeSideAir);
-  if (fEscapePTFE > 0) analysisManager->FillH1(gID_H1_escape_channel, 3, fEscapePTFE);
-  if (fEscapeOther > 0) analysisManager->FillH1(gID_H1_escape_channel, 4, fEscapeOther);
-  
-  // === 论文所需：填充每事件产生的光子数 ===
-  analysisManager->FillH1(gID_H1_photon_generated, fPhotonGenerated);
+void SiPINLCEventAction::EndOfEventAction(const G4Event* event)
+{
+    auto analysisManager = G4AnalysisManager::Instance();
 
-  // === Run 级别统计（用于 MT 下可靠输出 run_data.csv）===
-  // - 事件数：每事件 +1
-  // - 光子计数：scint/cherenkov/Si hit/逃逸通道
-  // - 入射角均值：用 sum(theta) / count(theta)
-  // - 撞击次数均值：对“发生过Si界面撞击的光子”，统计其 hitCount 的平均
-  G4double hitCountSum = 0.0;
-  G4int hitCountN = 0;
-  for (const auto& kv : photonHitCount) {
-    hitCountSum += kv.second;
-    hitCountN += 1;
-  }
+    fEdepInCrystal = G4SDManager::GetSDMpointer()->GetCollectionID(gN_sc_crystal + "/Edep");
+    auto EdepInCrystal = GetSum(GetHitsCollection(fEdepInCrystal, event));
+    analysisManager->FillH1(gID_H1_sc_ed, EdepInCrystal);
+    analysisManager->FillH1(gID_H1_sipin_LC, fLightCollection);
 
-  SiPINLCRunStats::Instance().AccumulateEventStats(
-      /*siHitsDetected*/ fLightCollection,
-      /*scintGenerated*/ fPhotonGenerated,
-      /*chGenerated*/ fCherenkovGenerated,
-      /*escCrystal*/ fEscapeAbsorbed,
-      /*escTop*/ fEscapeTopAir,
-      /*escSide*/ fEscapeSideAir,
-      /*escPTFE*/ fEscapePTFE,
-      /*escGrease*/ fEscapeGrease,
-      /*escOther*/ fEscapeOther,
-      /*lossIQE*/ fLossIQE,
-      /*thetaSumDeg*/ fThetaSumDeg,
-      /*thetaCount*/ fThetaCount,
-      /*hitCountSum*/ hitCountSum,
-      /*hitCountN*/ hitCountN
-    );
-
-  processedTrackIDs.clear(); // 清空已处理的 track ID (用于统计哪些光子进入数值孔径)
-  photonHitCount.clear();    // 清空撞击次数统计
-  photonPathInCrystal.clear(); // 清空路程统计
-    // Print progress (avoid flooding): only print from master, and at coarse granularity.
-    if (G4Threading::IsMasterThread()) {
-      auto eventID = event->GetEventID();
-      auto totalEvents = G4RunManager::GetRunManager()->GetCurrentRun()->GetNumberOfEventToBeProcessed();
-      // Print 10 times per run at most (every 10%), and only for reasonably large runs.
-      auto printModulo = (totalEvents >= 1000) ? (totalEvents / 10) : 0;
-      if ((printModulo > 0) && (eventID % printModulo == 0))
-      {
-          const G4double pct = (totalEvents > 0) ? (100.0 * (G4double)eventID / (G4double)totalEvents) : 0.0;
-          G4cout << "---> End of event: " << eventID << ", " << pct << "% completed" << std::endl;
-      }
+    // 填充撞击次数分布直方图
+    for (const auto& pair : photonHitCount) {
+        analysisManager->FillH1(gID_H1_sipin_hitCount, pair.second);
     }
 
+    // 填充光子在晶体内路程分布直方图
+    for (const auto& pair : photonPathInCrystal) {
+        analysisManager->FillH1(gID_H1_photon_pathlength, pair.second / mm);
+    }
+
+    // 填充逃逸通道统计直方图
+    if (fEscapeAbsorbed > 0) analysisManager->FillH1(gID_H1_escape_channel, 0, fEscapeAbsorbed);
+    if (fEscapeTopAir > 0) analysisManager->FillH1(gID_H1_escape_channel, 1, fEscapeTopAir);
+    if (fEscapeSideAir > 0) analysisManager->FillH1(gID_H1_escape_channel, 2, fEscapeSideAir);
+    if (fEscapePTFE > 0) analysisManager->FillH1(gID_H1_escape_channel, 3, fEscapePTFE);
+    if (fEscapeOther > 0) analysisManager->FillH1(gID_H1_escape_channel, 4, fEscapeOther);
+
+    analysisManager->FillH1(gID_H1_photon_generated, fPhotonGenerated);
+
+    // 撞击次数统计
+    G4double hitCountSum = 0.0;
+    G4int hitCountN = 0;
+    for (const auto& kv : photonHitCount) {
+        hitCountSum += kv.second;
+        hitCountN += 1;
+    }
+
+    // === 检查并报告未归类光子 ===
+    CheckAndReportMissingPhotons();
+
+    // 累积到 Run 统计
+    SiPINLCRunStats::Instance().AccumulateEventStats(
+        fLightCollection,
+        fPhotonGenerated,
+        fCherenkovGenerated,
+        fEscapeAbsorbed,
+        fEscapeTopAir,
+        fEscapeSideAir,
+        fEscapePTFE,
+        fEscapeGrease,
+        fEscapeOther,
+        fLossIQE,
+        fThetaSumDeg,
+        fThetaCount,
+        hitCountSum,
+        hitCountN);
+
+    // 清空
+    processedTrackIDs.clear();
+    photonHitCount.clear();
+    photonPathInCrystal.clear();
+
+    // 进度输出
+    if (G4Threading::IsMasterThread()) {
+        auto eventID = event->GetEventID();
+        auto totalEvents = G4RunManager::GetRunManager()->GetCurrentRun()->GetNumberOfEventToBeProcessed();
+        auto printModulo = (totalEvents >= 1000) ? (totalEvents / 10) : 0;
+        if ((printModulo > 0) && (eventID % printModulo == 0)) {
+            const G4double pct = (totalEvents > 0) ? (100.0 * (G4double)eventID / (G4double)totalEvents) : 0.0;
+            G4cout << "---> End of event: " << eventID << ", " << pct << "% completed" << std::endl;
+        }
+    }
 }
+
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+// 光子追踪方法实现
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+
+void SiPINLCEventAction::RecordPhotonStep(G4int trackID, G4int stepNo,
+                                           const std::string& preVol, const std::string& postVol,
+                                           G4bool isBoundary, G4double x, G4double y, G4double z,
+                                           const std::string& action)
+{
+    // 只追踪前 N 个光子
+    if (photonHistory.find(trackID) == photonHistory.end()) {
+        if (fTrackedPhotonCount >= kMaxTrackedPhotons) {
+            return;  // 已达上限
+        }
+        fTrackedPhotonCount++;
+    }
+    
+    PhotonStep step;
+    step.stepNo = stepNo;
+    step.preVol = preVol;
+    step.postVol = postVol;
+    step.isBoundary = isBoundary;
+    step.x = x;
+    step.y = y;
+    step.z = z;
+    step.action = action;
+    
+    photonHistory[trackID].push_back(step);
+}
+
+void SiPINLCEventAction::SetPhotonFate(G4int trackID, PhotonFate fate)
+{
+    photonFate[trackID] = fate;
+}
+
+void SiPINLCEventAction::CheckAndReportMissingPhotons()
+{
+    // 计算各分类的光子数（从 photonFate）
+    G4int countDetected = 0, countLossIQE = 0, countCrystal = 0;
+    G4int countPTFE = 0, countGrease = 0, countTop = 0, countSide = 0, countOther = 0;
+    G4int countUnknown = 0;
+    
+    for (const auto& kv : photonFate) {
+        switch (kv.second) {
+            case PhotonFate::DETECTED:         countDetected++; break;
+            case PhotonFate::LOSS_IQE:         countLossIQE++; break;
+            case PhotonFate::ABSORBED_CRYSTAL: countCrystal++; break;
+            case PhotonFate::ABSORBED_PTFE:    countPTFE++; break;
+            case PhotonFate::ABSORBED_GREASE:  countGrease++; break;
+            case PhotonFate::ESCAPED_TOP:      countTop++; break;
+            case PhotonFate::ESCAPED_SIDE:     countSide++; break;
+            case PhotonFate::ESCAPED_OTHER:    countOther++; break;
+            case PhotonFate::UNKNOWN:          countUnknown++; break;
+        }
+    }
+    
+    G4int totalGenerated = generatedTrackIDs.size();
+    G4int totalInFateMap = photonFate.size();
+    G4int totalClassified = countDetected + countLossIQE + countCrystal + countPTFE 
+                          + countGrease + countTop + countSide + countOther;
+    G4int missing = totalGenerated - totalClassified;
+    
+    // 检查计数器是否一致
+    G4int counterSum = fLightCollection + fLossIQE + fEscapeAbsorbed + fEscapePTFE 
+                     + fEscapeGrease + fEscapeTopAir + fEscapeSideAir + fEscapeOther;
+    G4int counterGenerated = fPhotonGenerated + fCherenkovGenerated;
+    G4int counterDelta = counterGenerated - counterSum;
+    
+    // 只在有问题时打印详细信息
+    if (missing > 0 || counterDelta != 0 || countUnknown > 0) {
+        static G4int eventReportCount = 0;
+        if (eventReportCount < 10) {
+            G4cout << "\n[CONSERVATION ISSUE] Event problem detected!" << G4endl;
+            G4cout << "  generatedTrackIDs.size() = " << totalGenerated << G4endl;
+            G4cout << "  photonFate.size() = " << totalInFateMap << G4endl;
+            G4cout << "  totalClassified (from fate) = " << totalClassified << G4endl;
+            G4cout << "  countUnknown (UNKNOWN fate) = " << countUnknown << G4endl;
+            G4cout << "  missing (gen - classified) = " << missing << G4endl;
+            G4cout << "  counterGenerated - counterSum = " << counterDelta << G4endl;
+            eventReportCount++;
+        }
+    }
+    
+    // 如果有丢失的光子，报告详情
+    if (missing > 0) {
+        // 找出未归类的光子
+        std::vector<G4int> missingIDs;
+        for (G4int trackID : generatedTrackIDs) {
+            if (photonFate.find(trackID) == photonFate.end() || 
+                photonFate[trackID] == PhotonFate::UNKNOWN) {
+                missingIDs.push_back(trackID);
+            }
+        }
+        
+        // 打印丢失光子的详细信息（限制数量）
+        static G4int totalReported = 0;
+        const G4int maxReport = 50;  // 最多报告 50 个丢失光子
+        
+        for (G4int trackID : missingIDs) {
+            if (totalReported >= maxReport) {
+                if (totalReported == maxReport) {
+                    G4cout << "[MISSING] ... (more missing photons not shown)" << G4endl;
+                    totalReported++;
+                }
+                continue;
+            }
+            
+            G4cout << "\n[MISSING PHOTON] trackID=" << trackID << G4endl;
+            
+            // 如果有历史记录，打印完整历史
+            auto histIt = photonHistory.find(trackID);
+            if (histIt != photonHistory.end()) {
+                G4cout << "  History (" << histIt->second.size() << " steps):" << G4endl;
+                for (const auto& step : histIt->second) {
+                    G4cout << "    Step " << step.stepNo 
+                           << (step.isBoundary ? " [B]" : "    ")
+                           << " " << step.preVol << " -> " << step.postVol
+                           << " (" << std::fixed << std::setprecision(3) 
+                           << step.x << ", " << step.y << ", " << step.z << ") mm"
+                           << " | " << step.action
+                           << G4endl;
+                }
+            } else {
+                G4cout << "  (no history recorded - not in first " << kMaxTrackedPhotons << " photons)" << G4endl;
+            }
+            
+            // 检查是否在 processedTrackIDs 中
+            if (processedTrackIDs.find(trackID) != processedTrackIDs.end()) {
+                G4cout << "  WARNING: trackID is in processedTrackIDs but not in photonFate!" << G4endl;
+            }
+            
+            totalReported++;
+        }
+        
+        if (!missingIDs.empty()) {
+            G4cout << "\n[SUMMARY] Event has " << missing << " missing photons out of " 
+                   << totalGenerated << " generated" << G4endl;
+        }
+    }
+}
+
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......

@@ -39,6 +39,8 @@
 
 #include <set>
 #include <map>
+#include <vector>
+#include <string>
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
@@ -89,8 +91,50 @@ class SiPINLCEventAction : public G4UserEventAction
   G4int fLossIQE = 0;             // 因 IQE 损失的光子数（吸收但未产生光电子）
 
   // === 论文所需：用于 run 级别均值统计（避免 MT 下读取直方图未合并）===
-  G4double fThetaSumDeg = 0.0;    // 本事件所有“撞击SiPIN界面”的入射角求和（deg）
+  G4double fThetaSumDeg = 0.0;    // 本事件所有"撞击SiPIN界面"的入射角求和（deg）
   G4int fThetaCount = 0;          // 本事件入射角样本数（=撞击次数）
+
+  // === 光子追踪系统（用于调试守恒问题）===
+  std::set<G4int> generatedTrackIDs;  // 所有产生的光子 trackID
+  
+  // 光子去向分类标记
+  enum class PhotonFate {
+      UNKNOWN = 0,
+      DETECTED,           // 探测成功
+      LOSS_IQE,           // IQE 损失
+      ABSORBED_CRYSTAL,   // 晶体自吸收
+      ABSORBED_PTFE,      // PTFE 吸收
+      ABSORBED_GREASE,    // Grease 吸收
+      ESCAPED_TOP,        // 顶面逃逸
+      ESCAPED_SIDE,       // 侧面逃逸
+      ESCAPED_OTHER       // 其他
+  };
+  std::map<G4int, PhotonFate> photonFate;  // trackID -> 最终去向
+  
+  // 光子历史追踪（仅调试前 N 个光子）
+  struct PhotonStep {
+      G4int stepNo;
+      std::string preVol;
+      std::string postVol;
+      G4bool isBoundary;
+      G4double x, y, z;
+      std::string action;  // 描述发生了什么
+  };
+  std::map<G4int, std::vector<PhotonStep>> photonHistory;  // trackID -> step历史
+  static const G4int kMaxTrackedPhotons = 100;  // 追踪前 N 个光子
+  G4int fTrackedPhotonCount = 0;
+
+  // 记录光子的一步
+  void RecordPhotonStep(G4int trackID, G4int stepNo,
+                        const std::string& preVol, const std::string& postVol,
+                        G4bool isBoundary, G4double x, G4double y, G4double z,
+                        const std::string& action);
+  
+  // 设置光子最终去向
+  void SetPhotonFate(G4int trackID, PhotonFate fate);
+  
+  // 检查并报告未归类光子
+  void CheckAndReportMissingPhotons();
 
 };
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
