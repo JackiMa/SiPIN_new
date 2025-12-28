@@ -202,6 +202,52 @@ BoundaryResult HandleTMMInterface(
 }
 
 // ============================================================================
+// RTA 三路判决 Si 界面处理
+// ============================================================================
+
+BoundaryResult HandleRTAInterface(
+    G4Track* track,
+    G4double R, G4double T, G4double A,
+    G4double iqe,
+    G4double specularFrac,
+    const G4ThreeVector& incidentDir,
+    const G4ThreeVector& surfaceNormal,
+    const G4ThreeVector& reflectTargetPos)
+{
+    // 三路判决概率：
+    //   p_det = IQE × T
+    //   p_die = A + (1 - IQE) × T
+    //   p_ref = R
+    // 归一化：p_det + p_die + p_ref = IQE*T + A + (1-IQE)*T + R = T + A + R = 1
+    
+    const G4double P_ref = R;
+    const G4double P_det = iqe * T;
+    // P_die = A + (1 - iqe) * T = 1 - P_ref - P_det
+    
+    const G4double U = G4UniformRand();
+    
+    if (U < P_ref) {
+        // === 分支1: 反射 ===
+        G4ThreeVector reflDir = MixedReflect(incidentDir, surfaceNormal, specularFrac);
+        track->SetPosition(reflectTargetPos);
+        track->SetMomentumDirection(reflDir);
+        track->SetTrackStatus(fAlive);
+        NotifyNavigatorOfManualMove(reflectTargetPos);
+        return BoundaryResult::REFLECTED;
+    }
+    else if (U < P_ref + P_det) {
+        // === 分支2: 探测成功 ===
+        track->SetTrackStatus(fStopAndKill);
+        return BoundaryResult::DETECTED;
+    }
+    else {
+        // === 分支3: 死亡（IQE 损失 + epoxy 吸收）===
+        track->SetTrackStatus(fStopAndKill);
+        return BoundaryResult::ABSORBED;
+    }
+}
+
+// ============================================================================
 // PTFE 反射处理
 // ============================================================================
 

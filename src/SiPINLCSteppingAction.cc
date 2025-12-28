@@ -233,7 +233,8 @@ G4bool SiPINLCSteppingAction::IsAtCrystalBottom(const G4ThreeVector& pos)
 
 G4bool SiPINLCSteppingAction::HandleBottomContact(G4Track* track, const G4Step* step)
 {
-    // 贴合：直接 GAGG → Si TMM
+    // 贴合：直接 GAGG → Si TMM (使用 RTA 三路判决)
+    // 注意：只有 S3590-09 有 GAGG 表，S3590-08 不支持 q > 0
     G4StepPoint* prePoint = step->GetPreStepPoint();
     const G4int trackID = track->GetTrackID();
     
@@ -249,26 +250,25 @@ G4bool SiPINLCSteppingAction::HandleBottomContact(G4Track* track, const G4Step* 
     fEventAction->fThetaCount++;
     G4AnalysisManager::Instance()->FillH1(gID_H1_sipin_theta, thetaDeg);
     
-    // 获取 p_det
-    G4double pdet = 0.0;
+    BoundaryResult result;
     if (g_sipin_pdet_mode == 0) {
         // 旧模式：直接探测
         RecordDetection(track, step);
         return true;
     } else if (g_sipin_pdet_mode == 1) {
-        pdet = g_sipin_pdet_const;
+        // 常数模式：使用旧的 TMM 接口
+        const G4double pdet = g_sipin_pdet_const;
+        const G4ThreeVector targetPos = prePoint->GetPosition() + kPushDistance * siNormal;
+        result = HandleTMMInterface(track, pdet, g_sipin_iqe, g_si_specular_fraction,
+                                    incidentDir, siNormal, targetPos);
     } else {
-        SipinPDETableManager::Instance().EnsureTablesLoaded();
-        pdet = SipinPDETableManager::Instance().GetPdet(SipinTableType::GAGG, wavelength_nm, thetaDeg);
+        // RTA 表模式：使用新的三路判决
+        SipinRTATableManager::Instance().EnsureTablesLoaded();
+        RTAResult rta = SipinRTATableManager::Instance().GetRTA(SipinTableType::GAGG, wavelength_nm, thetaDeg);
+        const G4ThreeVector targetPos = prePoint->GetPosition() + kPushDistance * siNormal;
+        result = HandleRTAInterface(track, rta.R, rta.T, rta.A, g_sipin_iqe, 
+                                    g_si_specular_fraction, incidentDir, siNormal, targetPos);
     }
-    pdet = std::clamp(pdet, 0.0, 1.0);
-    
-    // 反射目标位置：晶体内侧
-    const G4ThreeVector targetPos = prePoint->GetPosition() + kPushDistance * siNormal;
-    
-    BoundaryResult result = HandleTMMInterface(
-        track, pdet, g_sipin_iqe, g_si_specular_fraction,
-        incidentDir, siNormal, targetPos);
     
     G4ThreeVector pos = prePoint->GetPosition();
     switch (result) {
@@ -337,26 +337,25 @@ G4bool SiPINLCSteppingAction::HandleSiInterface(G4Track* track, const G4Step* st
         }
     }
     
-    // 选择 TMM 表（根据 bottom_gap 材料选择）
-    G4double pdet = 0.0;
+    // 选择 RTA 表（根据 bottom_gap 材料选择）
+    BoundaryResult result;
+    const G4ThreeVector targetPos = prePoint->GetPosition() + kPushDistance * siNormal;
+    
     if (g_sipin_pdet_mode == 1) {
-        pdet = g_sipin_pdet_const;
+        // 常数模式：使用旧的 TMM 接口
+        const G4double pdet = std::clamp(g_sipin_pdet_const, 0.0, 1.0);
+        result = HandleTMMInterface(track, pdet, g_sipin_iqe, g_si_specular_fraction,
+                                    incidentDir, siNormal, targetPos);
     } else {
-        SipinPDETableManager::Instance().EnsureTablesLoaded();
-        // 根据全局配置确定是 grease 还是 air
+        // RTA 表模式：使用新的三路判决
+        SipinRTATableManager::Instance().EnsureTablesLoaded();
         SipinTableType tableType = (g_bottom_gap_material == BOTTOM_GAP_GREASE) 
             ? SipinTableType::GREASE 
             : SipinTableType::AIR;
-        pdet = SipinPDETableManager::Instance().GetPdet(tableType, wavelength_nm, thetaDeg);
+        RTAResult rta = SipinRTATableManager::Instance().GetRTA(tableType, wavelength_nm, thetaDeg);
+        result = HandleRTAInterface(track, rta.R, rta.T, rta.A, g_sipin_iqe,
+                                    g_si_specular_fraction, incidentDir, siNormal, targetPos);
     }
-    pdet = std::clamp(pdet, 0.0, 1.0);
-    
-    // 反射目标位置：入射介质内侧
-    const G4ThreeVector targetPos = prePoint->GetPosition() + kPushDistance * siNormal;
-    
-    BoundaryResult result = HandleTMMInterface(
-        track, pdet, g_sipin_iqe, g_si_specular_fraction,
-        incidentDir, siNormal, targetPos);
     
     G4ThreeVector pos = prePoint->GetPosition();
     switch (result) {

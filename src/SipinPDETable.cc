@@ -27,25 +27,28 @@ static inline bool StartsWith(const std::string& s, const char* pfx) {
 }
 } // namespace
 
-bool SipinPDETable::ParseRow3(const std::string& line, double& wl_nm, double& theta_deg, double& pdet) {
-  // Split by comma/space/tab/semicolon
+// ============================================================================
+// SipinRTATable 实现
+// ============================================================================
+
+bool SipinRTATable::ParseRow5(const std::string& line, double& wl_nm, double& theta_deg, 
+                              double& R, double& T, double& A) {
   std::string tmp = line;
   for (char& c : tmp) {
     if (c == ',' || c == ';' || c == '\t') c = ' ';
   }
   std::istringstream iss(tmp);
-  if (!(iss >> wl_nm >> theta_deg >> pdet)) return false;
+  if (!(iss >> wl_nm >> theta_deg >> R >> T >> A)) return false;
   return true;
 }
 
-double SipinPDETable::Clamp(double x, double lo, double hi) {
+double SipinRTATable::Clamp(double x, double lo, double hi) {
   if (x < lo) return lo;
   if (x > hi) return hi;
   return x;
 }
 
-int SipinPDETable::FindLowerIndex(const std::vector<double>& grid, double x) {
-  // returns i such that grid[i] <= x <= grid[i+1], clamped to [0, n-2]
+int SipinRTATable::FindLowerIndex(const std::vector<double>& grid, double x) {
   if (grid.size() < 2) return 0;
   if (x <= grid.front()) return 0;
   if (x >= grid.back()) return static_cast<int>(grid.size() - 2);
@@ -56,17 +59,20 @@ int SipinPDETable::FindLowerIndex(const std::vector<double>& grid, double x) {
   return idx;
 }
 
-double SipinPDETable::GetAt(size_t iTheta, size_t iWl) const {
+RTAResult SipinRTATable::GetAt(size_t iTheta, size_t iWl) const {
   const size_t nW = wl_nm_.size();
-  return p_[iTheta * nW + iWl];
+  const size_t idx = iTheta * nW + iWl;
+  return {r_[idx], t_[idx], a_[idx]};
 }
 
-bool SipinPDETable::LoadFromCsv(const std::string& path, std::string* errMsg) {
+bool SipinRTATable::LoadFromCsv(const std::string& path, std::string* errMsg) {
   loaded_ = false;
   path_.clear();
   wl_nm_.clear();
   theta_deg_.clear();
-  p_.clear();
+  r_.clear();
+  t_.clear();
+  a_.clear();
 
   std::ifstream fin(path);
   if (!fin) {
@@ -85,7 +91,8 @@ bool SipinPDETable::LoadFromCsv(const std::string& path, std::string* errMsg) {
       return wl < o.wl;
     }
   };
-  std::map<Key, double> samples;
+  struct RTA { double r, t, a; };
+  std::map<Key, RTA> samples;
 
   std::string line;
   bool sawAny = false;
@@ -93,16 +100,16 @@ bool SipinPDETable::LoadFromCsv(const std::string& path, std::string* errMsg) {
     line = Trim(line);
     if (line.empty()) continue;
     if (StartsWith(line, "#")) continue;
+    if (line.find("wavelength") != std::string::npos) continue;  // skip header
 
-    double wl = 0, th = 0, p = 0;
-    if (!ParseRow3(line, wl, th, p)) {
-      // likely header; skip
+    double wl = 0, th = 0, r = 0, t = 0, a = 0;
+    if (!ParseRow5(line, wl, th, r, t, a)) {
       continue;
     }
     sawAny = true;
     wlSet.insert(wl);
     thSet.insert(th);
-    samples[{wl, th}] = p;
+    samples[{wl, th}] = {r, t, a};
   }
 
   if (!sawAny || wlSet.size() < 2 || thSet.size() < 2) {
@@ -114,19 +121,25 @@ bool SipinPDETable::LoadFromCsv(const std::string& path, std::string* errMsg) {
   theta_deg_.assign(thSet.begin(), thSet.end());
   const size_t nW = wl_nm_.size();
   const size_t nT = theta_deg_.size();
-  p_.assign(nT * nW, 0.0);
+  r_.assign(nT * nW, 0.0);
+  t_.assign(nT * nW, 0.0);
+  a_.assign(nT * nW, 0.0);
 
-  // Fill grid; if missing samples exist, keep 0 and report.
   size_t missing = 0;
   for (size_t iT = 0; iT < nT; ++iT) {
     for (size_t iW = 0; iW < nW; ++iW) {
       const Key k{wl_nm_[iW], theta_deg_[iT]};
       auto it = samples.find(k);
+      const size_t idx = iT * nW + iW;
       if (it == samples.end()) {
         missing++;
-        p_[iT * nW + iW] = 0.0;
+        r_[idx] = 0.0;
+        t_[idx] = 0.0;
+        a_[idx] = 0.0;
       } else {
-        p_[iT * nW + iW] = it->second;
+        r_[idx] = it->second.r;
+        t_[idx] = it->second.t;
+        a_[idx] = it->second.a;
       }
     }
   }
@@ -141,10 +154,10 @@ bool SipinPDETable::LoadFromCsv(const std::string& path, std::string* errMsg) {
   return true;
 }
 
-double SipinPDETable::GetPdet(double wavelength_nm, double theta_deg) const {
-  if (!loaded_ || wl_nm_.empty() || theta_deg_.empty()) return 0.0;
+RTAResult SipinRTATable::GetRTA(double wavelength_nm, double theta_deg) const {
+  if (!loaded_ || wl_nm_.empty() || theta_deg_.empty()) 
+    return {0.0, 0.0, 0.0};
 
-  // clamp to table bounds
   const double wl = Clamp(wavelength_nm, wl_nm_.front(), wl_nm_.back());
   const double th = Clamp(theta_deg, theta_deg_.front(), theta_deg_.back());
 
@@ -159,49 +172,63 @@ double SipinPDETable::GetPdet(double wavelength_nm, double theta_deg) const {
   const double tx = (wl1 > wl0) ? (wl - wl0) / (wl1 - wl0) : 0.0;
   const double ty = (th1 > th0) ? (th - th0) / (th1 - th0) : 0.0;
 
-  const double p00 = GetAt(iT, iW);
-  const double p10 = GetAt(iT, iW + 1);
-  const double p01 = GetAt(iT + 1, iW);
-  const double p11 = GetAt(iT + 1, iW + 1);
+  // 双线性插值 R, T, A
+  auto interp = [&](const std::vector<double>& data) -> double {
+    const size_t nW = wl_nm_.size();
+    const double p00 = data[iT * nW + iW];
+    const double p10 = data[iT * nW + iW + 1];
+    const double p01 = data[(iT + 1) * nW + iW];
+    const double p11 = data[(iT + 1) * nW + iW + 1];
+    const double p0 = p00 + tx * (p10 - p00);
+    const double p1 = p01 + tx * (p11 - p01);
+    return p0 + ty * (p1 - p0);
+  };
 
-  const double p0 = p00 + tx * (p10 - p00);
-  const double p1 = p01 + tx * (p11 - p01);
-  const double p = p0 + ty * (p1 - p0);
-
-  // physical clamp
-  return Clamp(p, 0.0, 1.0);
+  RTAResult result;
+  result.R = Clamp(interp(r_), 0.0, 1.0);
+  result.T = Clamp(interp(t_), 0.0, 1.0);
+  result.A = Clamp(interp(a_), 0.0, 1.0);
+  
+  return result;
 }
 
 // ============================================================================
-// SipinPDETableManager 实现
+// SipinRTATableManager 实现
 // ============================================================================
 
-SipinPDETableManager& SipinPDETableManager::Instance()
+SipinRTATableManager& SipinRTATableManager::Instance()
 {
-  static SipinPDETableManager instance;
+  static SipinRTATableManager instance;
   return instance;
 }
 
-void SipinPDETableManager::EnsureTablesLoaded()
+void SipinRTATableManager::EnsureTablesLoaded()
 {
   std::string err;
 
+  // 检查模型是否变化，如果变化则强制重新加载
+  if (g_sipin_model != lastModel_) {
+    lastModel_ = g_sipin_model;
+    lastPathAir_.clear();
+    lastPathGrease_.clear();
+    lastPathGagg_.clear();
+  }
+
   // 根据 g_sipin_model 选择表文件路径
-  // 0 = S3590-09 (无环氧窗), 1 = S3590-08 (有环氧窗)
   std::string airPath, greasePath, gaggPath;
   std::string modelName;
   
   if (g_sipin_model == 0) {
     // S3590-09
-    airPath = g_sipin_pdet_csv_s3590_09_air;
-    greasePath = g_sipin_pdet_csv_s3590_09_grease;
-    gaggPath = g_sipin_pdet_csv_s3590_09_gagg;
+    airPath = g_sipin_rta_csv_s3590_09_air;
+    greasePath = g_sipin_rta_csv_s3590_09_grease;
+    gaggPath = g_sipin_rta_csv_s3590_09_gagg;
     modelName = "S3590-09";
   } else {
     // S3590-08
-    airPath = g_sipin_pdet_csv_s3590_08_air;
-    greasePath = g_sipin_pdet_csv_s3590_08_grease;
-    gaggPath = "";  // S3590-08 没有单独的 GAGG 表，使用 air 或 grease
+    airPath = g_sipin_rta_csv_s3590_08_air;
+    greasePath = g_sipin_rta_csv_s3590_08_grease;
+    gaggPath = "";  // S3590-08 没有 GAGG 表
     modelName = "S3590-08";
   }
 
@@ -211,15 +238,11 @@ void SipinPDETableManager::EnsureTablesLoaded()
     lastPathAir_ = airPath;
     if (!tableAir_.LoadFromCsv(lastPathAir_, &err))
     {
-      std::cerr << "[SipinPDETableManager] Failed to load AIR table: " << err << std::endl;
-    }
-    else if (!err.empty())
-    {
-      std::cout << "[SipinPDETableManager] " << modelName << " AIR table loaded with warning: " << err << std::endl;
+      std::cerr << "[SipinRTATableManager] Failed to load AIR RTA table: " << err << std::endl;
     }
     else
     {
-      std::cout << "[SipinPDETableManager] " << modelName << " AIR table loaded: " << lastPathAir_ << std::endl;
+      std::cout << "[SipinRTATableManager] " << modelName << " AIR RTA table loaded: " << lastPathAir_ << std::endl;
     }
   }
 
@@ -229,53 +252,50 @@ void SipinPDETableManager::EnsureTablesLoaded()
     lastPathGrease_ = greasePath;
     if (!tableGrease_.LoadFromCsv(lastPathGrease_, &err))
     {
-      std::cerr << "[SipinPDETableManager] Failed to load GREASE table: " << err << std::endl;
-    }
-    else if (!err.empty())
-    {
-      std::cout << "[SipinPDETableManager] " << modelName << " GREASE table loaded with warning: " << err << std::endl;
+      std::cerr << "[SipinRTATableManager] Failed to load GREASE RTA table: " << err << std::endl;
     }
     else
     {
-      std::cout << "[SipinPDETableManager] " << modelName << " GREASE table loaded: " << lastPathGrease_ << std::endl;
+      std::cout << "[SipinRTATableManager] " << modelName << " GREASE RTA table loaded: " << lastPathGrease_ << std::endl;
     }
   }
 
-  // GAGG 表 (仅 S3590-09 支持)
+  // GAGG 表 (仅 S3590-09)
   if (!gaggPath.empty() && gaggPath != lastPathGagg_)
   {
     lastPathGagg_ = gaggPath;
     if (!tableGagg_.LoadFromCsv(lastPathGagg_, &err))
     {
-      std::cerr << "[SipinPDETableManager] Failed to load GAGG table: " << err << std::endl;
-    }
-    else if (!err.empty())
-    {
-      std::cout << "[SipinPDETableManager] " << modelName << " GAGG table loaded with warning: " << err << std::endl;
+      std::cerr << "[SipinRTATableManager] Failed to load GAGG RTA table: " << err << std::endl;
     }
     else
     {
-      std::cout << "[SipinPDETableManager] " << modelName << " GAGG table loaded: " << lastPathGagg_ << std::endl;
+      std::cout << "[SipinRTATableManager] " << modelName << " GAGG RTA table loaded: " << lastPathGagg_ << std::endl;
     }
   }
 }
 
-double SipinPDETableManager::GetPdet(SipinTableType type, double wavelength_nm, double theta_deg) const
+RTAResult SipinRTATableManager::GetRTA(SipinTableType type, double wavelength_nm, double theta_deg) const
 {
   switch (type)
   {
     case SipinTableType::AIR:
-      return tableAir_.GetPdet(wavelength_nm, theta_deg);
+      return tableAir_.GetRTA(wavelength_nm, theta_deg);
     case SipinTableType::GREASE:
-      return tableGrease_.GetPdet(wavelength_nm, theta_deg);
+      return tableGrease_.GetRTA(wavelength_nm, theta_deg);
     case SipinTableType::GAGG:
-      return tableGagg_.GetPdet(wavelength_nm, theta_deg);
+      if (tableGagg_.IsLoaded()) {
+        return tableGagg_.GetRTA(wavelength_nm, theta_deg);
+      } else {
+        // S3590-08 没有 GAGG 表，返回全反射（保守处理）
+        return {1.0, 0.0, 0.0};
+      }
     default:
-      return 0.0;
+      return {0.0, 0.0, 0.0};
   }
 }
 
-bool SipinPDETableManager::IsLoaded(SipinTableType type) const
+bool SipinRTATableManager::IsLoaded(SipinTableType type) const
 {
   switch (type)
   {
@@ -289,4 +309,3 @@ bool SipinPDETableManager::IsLoaded(SipinTableType type) const
       return false;
   }
 }
-

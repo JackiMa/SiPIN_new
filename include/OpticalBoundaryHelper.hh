@@ -134,6 +134,35 @@ BoundaryResult HandleTMMInterface(
     const G4ThreeVector& reflectTargetPos);
 
 // ============================================================================
+// RTA 三路判决 Si 界面处理（新版，支持 epoxy 吸收）
+// ============================================================================
+//
+// 三路判决：
+//   p_det = IQE × T
+//   p_die = A + (1 - IQE) × T
+//   p_ref = R
+//
+// 参数：
+//   track: 光子 track
+//   R, T, A: 反射率、透射率、吸收率（R+T+A=1）
+//   iqe: 内量子效率
+//   specularFrac: Si 镜面反射比例
+//   incidentDir, surfaceNormal, reflectTargetPos: 同上
+//
+// 返回：
+//   REFLECTED: 光子已被反射
+//   DETECTED: 光子被探测
+//   ABSORBED: 光子死亡（IQE 损失或 epoxy 吸收）
+BoundaryResult HandleRTAInterface(
+    G4Track* track,
+    G4double R, G4double T, G4double A,
+    G4double iqe,
+    G4double specularFrac,
+    const G4ThreeVector& incidentDir,
+    const G4ThreeVector& surfaceNormal,
+    const G4ThreeVector& reflectTargetPos);
+
+// ============================================================================
 // PTFE 反射处理
 // ============================================================================
 
