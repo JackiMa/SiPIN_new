@@ -280,6 +280,7 @@ void SiPINLCRunAction::PrintRunSummary(G4int runID)
            << "  Escaped Top:      " << stats.EscapedTop() << "\n"
            << "  Escaped Side:     " << stats.EscapedSide() << "\n"
            << "  Escaped Other:    " << stats.EscapedOther() << "\n"
+           << "    (to World:      " << stats.EscapedWorld() << ")\n"
            << "  --------------------------\n"
            << "  Total Accounted:  " << stats.TotalAccounted() << "\n"
            << "\n"

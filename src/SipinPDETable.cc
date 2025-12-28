@@ -186,57 +186,76 @@ void SipinPDETableManager::EnsureTablesLoaded()
 {
   std::string err;
 
+  // 根据 g_sipin_model 选择表文件路径
+  // 0 = S3590-09 (无环氧窗), 1 = S3590-08 (有环氧窗)
+  std::string airPath, greasePath, gaggPath;
+  std::string modelName;
+  
+  if (g_sipin_model == 0) {
+    // S3590-09
+    airPath = g_sipin_pdet_csv_s3590_09_air;
+    greasePath = g_sipin_pdet_csv_s3590_09_grease;
+    gaggPath = g_sipin_pdet_csv_s3590_09_gagg;
+    modelName = "S3590-09";
+  } else {
+    // S3590-08
+    airPath = g_sipin_pdet_csv_s3590_08_air;
+    greasePath = g_sipin_pdet_csv_s3590_08_grease;
+    gaggPath = "";  // S3590-08 没有单独的 GAGG 表，使用 air 或 grease
+    modelName = "S3590-08";
+  }
+
   // Air 表
-  if (g_sipin_pdet_csv_air != lastPathAir_ && !g_sipin_pdet_csv_air.empty())
+  if (airPath != lastPathAir_ && !airPath.empty())
   {
-    lastPathAir_ = g_sipin_pdet_csv_air;
+    lastPathAir_ = airPath;
     if (!tableAir_.LoadFromCsv(lastPathAir_, &err))
     {
       std::cerr << "[SipinPDETableManager] Failed to load AIR table: " << err << std::endl;
     }
     else if (!err.empty())
     {
-      std::cout << "[SipinPDETableManager] AIR table loaded with warning: " << err << std::endl;
+      std::cout << "[SipinPDETableManager] " << modelName << " AIR table loaded with warning: " << err << std::endl;
     }
     else
     {
-      std::cout << "[SipinPDETableManager] AIR table loaded: " << lastPathAir_ << std::endl;
+      std::cout << "[SipinPDETableManager] " << modelName << " AIR table loaded: " << lastPathAir_ << std::endl;
     }
   }
 
   // Grease 表
-  if (g_sipin_pdet_csv_grease != lastPathGrease_ && !g_sipin_pdet_csv_grease.empty())
+  if (greasePath != lastPathGrease_ && !greasePath.empty())
   {
-    lastPathGrease_ = g_sipin_pdet_csv_grease;
+    lastPathGrease_ = greasePath;
     if (!tableGrease_.LoadFromCsv(lastPathGrease_, &err))
     {
       std::cerr << "[SipinPDETableManager] Failed to load GREASE table: " << err << std::endl;
     }
     else if (!err.empty())
     {
-      std::cout << "[SipinPDETableManager] GREASE table loaded with warning: " << err << std::endl;
+      std::cout << "[SipinPDETableManager] " << modelName << " GREASE table loaded with warning: " << err << std::endl;
     }
     else
     {
-      std::cout << "[SipinPDETableManager] GREASE table loaded: " << lastPathGrease_ << std::endl;
+      std::cout << "[SipinPDETableManager] " << modelName << " GREASE table loaded: " << lastPathGrease_ << std::endl;
     }
   }
 
-  // GAGG 表
-  if (g_sipin_pdet_csv_gagg != lastPathGagg_ && !g_sipin_pdet_csv_gagg.empty())
+  // GAGG 表 (仅 S3590-09 支持)
+  if (!gaggPath.empty() && gaggPath != lastPathGagg_)
   {
-    lastPathGagg_ = g_sipin_pdet_csv_gagg;
+    lastPathGagg_ = gaggPath;
     if (!tableGagg_.LoadFromCsv(lastPathGagg_, &err))
     {
       std::cerr << "[SipinPDETableManager] Failed to load GAGG table: " << err << std::endl;
     }
     else if (!err.empty())
     {
-      std::cout << "[SipinPDETableManager] GAGG table loaded with warning: " << err << std::endl;
+      std::cout << "[SipinPDETableManager] " << modelName << " GAGG table loaded with warning: " << err << std::endl;
     }
     else
     {
-      std::cout << "[SipinPDETableManager] GAGG table loaded: " << lastPathGagg_ << std::endl;
+      std::cout << "[SipinPDETableManager] " << modelName << " GAGG table loaded: " << lastPathGagg_ << std::endl;
     }
   }
 }

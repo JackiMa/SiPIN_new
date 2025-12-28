@@ -34,6 +34,7 @@ public:
         G4int absorbedPTFE,       // 被 PTFE 吸收
         G4int absorbedGrease,     // 被 grease 吸收
         G4int escapedOther,       // 其他损失
+        G4int escapedWorld,       // 逃到 World 的光子（调试用）
         G4int lossIQE,            // IQE 损失
         G4double thetaSumDeg,     // 入射角求和（度）
         G4int thetaCount,         // 入射角样本数
@@ -58,6 +59,7 @@ public:
     G4int EscapedTop() const { return fAccEscapedTop.load(); }
     G4int EscapedSide() const { return fAccEscapedSide.load(); }
     G4int EscapedOther() const { return fAccEscapedOther.load(); }
+    G4int EscapedWorld() const { return fAccEscapedWorld.load(); }  // 调试用
     
     // 汇总
     G4int TotalAccounted() const {
@@ -113,6 +115,7 @@ private:
     std::atomic<G4int> fAccEscapedTop{0};      // 顶面逃逸
     std::atomic<G4int> fAccEscapedSide{0};     // 侧面逃逸
     std::atomic<G4int> fAccEscapedOther{0};    // 其他
+    std::atomic<G4int> fAccEscapedWorld{0};    // 逃到 World（调试用）
     
     // 入射角统计
     std::atomic<G4double> fAccThetaSumDeg{0.0};

@@ -88,6 +88,7 @@ class SiPINLCEventAction : public G4UserEventAction
   G4int fEscapePTFE = 0;          // 被PTFE吸收的光子数
   G4int fEscapeGrease = 0;        // 被 grease 吸收的光子数
   G4int fEscapeOther = 0;         // 其他损失通道
+  G4int fEscapeWorld = 0;         // 逃到 World 的光子数（调试用）
   G4int fLossIQE = 0;             // 因 IQE 损失的光子数（吸收但未产生光电子）
 
   // === 论文所需：用于 run 级别均值统计（避免 MT 下读取直方图未合并）===

@@ -4353,12 +4353,13 @@ G4MaterialPropertiesTable* MyMaterials::clear_fiber_optical()
 G4OpticalSurface* MyMaterials::surf_Teflon(double transmittance)
 {
   // Teflon surface
+  // 使用 dielectric_metal 类型确保光子无论从哪个方向入射都会被反射/吸收
+  // groundfrontpainted 只处理"从前面入射"，会导致从内部入射的光子穿透
   G4OpticalSurface* surf_teflon = new G4OpticalSurface("surf_teflon");
-  surf_teflon->SetType(dielectric_dielectric);  // Teflon视为非金属
-  surf_teflon->SetFinish(groundfrontpainted);  // 漫反射表面处理
-  surf_teflon->SetModel(unified);  // 使用统一模型
+  surf_teflon->SetType(dielectric_metal);     // 使用金属类型，确保双向反射
+  surf_teflon->SetFinish(ground);             // 朗伯漫反射
+  surf_teflon->SetModel(unified);             // 使用统一模型
   surf_teflon->SetMaterialPropertiesTable(MyMaterials::Teflon(transmittance));
-  // surf_teflon->SetSigmaAlpha(); // 表面粗糙度的贡献，与测得的Ra不完全一样，这里暂时忽略不管。据SpaCal的模拟来看并不关键
 
   return surf_teflon;
 }

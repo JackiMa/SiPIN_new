@@ -24,6 +24,7 @@ void SiPINLCRunStats::Reset()
     fAccEscapedTop = 0;
     fAccEscapedSide = 0;
     fAccEscapedOther = 0;
+    fAccEscapedWorld = 0;
     
     fAccThetaSumDeg = 0.0;
     fAccThetaCount = 0;
@@ -42,6 +43,7 @@ void SiPINLCRunStats::AccumulateEventStats(
     G4int absorbedPTFE,
     G4int absorbedGrease,
     G4int escapedOther,
+    G4int escapedWorld,
     G4int lossIQE,
     G4double thetaSumDeg,
     G4int thetaCount,
@@ -64,6 +66,7 @@ void SiPINLCRunStats::AccumulateEventStats(
     fAccEscapedTop.fetch_add(escapedTop);
     fAccEscapedSide.fetch_add(escapedSide);
     fAccEscapedOther.fetch_add(escapedOther);
+    fAccEscapedWorld.fetch_add(escapedWorld);
     
     // 入射角统计（对于 double，使用 compare_exchange）
     {

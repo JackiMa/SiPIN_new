@@ -55,6 +55,7 @@ private:
 
     // SiPIN
     G4UIcmdWithAnInteger* fSipinPdetModeCmd;
+    G4UIcmdWithAnInteger* fSipinModelCmd;
     G4UIcmdWithADouble* fSipinPdetConstCmd;
     G4UIcmdWithADouble* fSipinIqeCmd;
     G4UIcmdWithADouble* fBottomContactRatioCmd;

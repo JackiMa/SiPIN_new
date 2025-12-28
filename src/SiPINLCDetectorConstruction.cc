@@ -73,54 +73,56 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   // ========== 几何位置预计算（晶体中心在世界原点）==========
   // ============================================================
   //
-  // 结构示意图（从上到下 -z 方向）：
+  // 新结构（所有体积都是 World 的直接子体积，wrapper 用减法实心挖空）：
   //
+  //     ╔═════════════════════════════════════╗
+  //     ║         wrapper (PTFE 壳)           ║  ← 用 SubtractionSolid 挖空
+  //     ║  ┌─────────────────────────────┐    ║
+  //     ║  │      air_gap (空气)         │    ║  ← World 的子体积
+  //     ║  │  ┌─────────────────────┐    │    ║
+  //     ║  │  │      crystal        │    │    ║  ← air_gap 的子体积
+  //     ║  │  └─────────────────────┘    │    ║
+  //     ║  └─────────────────────────────┘    ║
+  //     ╚═════════════════════════════════════╝ ← wrapper 底部开口
   //     ┌─────────────────────────────────────┐
-  //     │         Wrapper (PTFE, 底部开口)    │
-  //     │  ┌─────────────────────────────┐    │
-  //     │  │      top_airgap             │    │ ← Scintillator
-  //     │  │  ┌─────────────────────┐    │    │
-  //     │  │  │      Crystal        │    │    │
-  //  ───┴──┴──┴─────────────────────┴────┴────┴─── ← crystal/scintillator 底面 (z = crystal_bot)
-  //     ┌─────────────────────────────────────┐
-  //     │         bottom_gap (air/grease)     │ ← bottom_gap
+  //     │         bottom_gap (air/grease)     │  ← World 的子体积
   //     └─────────────────────────────────────┘
   //     ╔═════════════════════════════════════╗
-  //     ║              Si                     ║ ← SiPIN
-  //     ╠═════════════════════════════════════╣
-  //     ║           Ceramics                  ║
+  //     ║              SiPIN                  ║
   //     ╚═════════════════════════════════════╝
   //
-  // 对齐关系：
-  //   crystal_bot = scintillator_bot = bottom_gap_top
-  //   bottom_gap_bot = sipin_top
+  // 关键：air_gap 和 wrapper 都是 World 的子体积，边界明确！
 
   // --- 晶体中心在原点，计算各层 Z 坐标 ---
   const G4double crystal_center_z = 0.0;
-  const G4double crystal_bot_z = crystal_center_z - 0.5 * g_crystalZ;  // 晶体底面
-  const G4double crystal_top_z = crystal_center_z + 0.5 * g_crystalZ;  // 晶体顶面
+  const G4double crystal_bot_z = crystal_center_z - 0.5 * g_crystalZ;
+  const G4double crystal_top_z = crystal_center_z + 0.5 * g_crystalZ;
 
-  // Scintillator 内部结构尺寸
-  const G4double scint_innerX = g_crystalX + 2 * g_side_airgap_thickness;  // 内腔 X
-  const G4double scint_innerY = g_crystalY + 2 * g_side_airgap_thickness;  // 内腔 Y
-  const G4double scint_innerZ = g_crystalZ + g_top_airgap_thickness;       // 内腔 Z (无底)
-  
-  // Scintillator (wrapper) 外框尺寸
-  const G4double scint_outerX = scint_innerX + 2 * g_wrapper_thickness;
-  const G4double scint_outerY = scint_innerY + 2 * g_wrapper_thickness;
-  const G4double scint_outerZ = scint_innerZ + g_wrapper_thickness;  // 只有顶盖
+  // air_gap 内部尺寸（包含 crystal + 侧面/顶面空气层）
+  const G4double airgap_innerX = g_crystalX + 2 * g_side_airgap_thickness;
+  const G4double airgap_innerY = g_crystalY + 2 * g_side_airgap_thickness;
+  const G4double airgap_innerZ = g_crystalZ + g_top_airgap_thickness;  // 底部与晶体齐平
 
-  // Scintillator 位置：底面与晶体底面平齐
-  const G4double scint_bot_z = crystal_bot_z;
-  const G4double scint_center_z = scint_bot_z + 0.5 * scint_outerZ;
-  const G4ThreeVector scint_pos(0, 0, scint_center_z);
+  // wrapper 外部尺寸
+  const G4double wrapper_outerX = airgap_innerX + 2 * g_wrapper_thickness;
+  const G4double wrapper_outerY = airgap_innerY + 2 * g_wrapper_thickness;
+  const G4double wrapper_outerZ = airgap_innerZ + g_wrapper_thickness;  // 只有顶盖
 
-  // bottom_gap 位置：顶面与 scintillator 底面平齐
-  const G4double bottom_gap_top_z = scint_bot_z;
+  // air_gap 和 wrapper 的位置（底面与晶体底面齐平）
+  const G4double airgap_bot_z = crystal_bot_z;
+  const G4double airgap_center_z = airgap_bot_z + 0.5 * airgap_innerZ;
+  const G4ThreeVector airgap_pos(0, 0, airgap_center_z);
+
+  const G4double wrapper_bot_z = crystal_bot_z;
+  const G4double wrapper_center_z = wrapper_bot_z + 0.5 * wrapper_outerZ;
+  const G4ThreeVector wrapper_pos(0, 0, wrapper_center_z);
+
+  // bottom_gap 位置：顶面与 crystal/airgap 底面齐平
+  const G4double bottom_gap_top_z = crystal_bot_z;
   const G4double bottom_gap_center_z = bottom_gap_top_z - 0.5 * g_bottom_gap_thickness;
   const G4ThreeVector bottom_gap_pos(0, 0, bottom_gap_center_z);
 
-  // SiPIN 位置：顶面与 bottom_gap 底面平齐
+  // SiPIN 位置：顶面与 bottom_gap 底面齐平
   const G4double sipin_top_z = bottom_gap_top_z - g_bottom_gap_thickness;
   const G4double sipin_center_z = sipin_top_z - 0.5 * g_sipin_thickness;
   g_sipin_pos = G4ThreeVector(0, 0, sipin_center_z);
@@ -131,7 +133,8 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   G4cout << "Crystal center: (0, 0, 0)" << G4endl;
   G4cout << "Crystal bottom z = " << crystal_bot_z/mm << " mm" << G4endl;
   G4cout << "Crystal top z = " << crystal_top_z/mm << " mm" << G4endl;
-  G4cout << "Scintillator center z = " << scint_center_z/mm << " mm" << G4endl;
+  G4cout << "air_gap center z = " << airgap_center_z/mm << " mm" << G4endl;
+  G4cout << "wrapper center z = " << wrapper_center_z/mm << " mm" << G4endl;
   G4cout << "bottom_gap center z = " << bottom_gap_center_z/mm << " mm" << G4endl;
   G4cout << "SiPIN center z = " << sipin_center_z/mm << " mm" << G4endl;
   G4cout << "============================================================\n" << G4endl;
@@ -146,14 +149,13 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   // ============================================================
   // ========== 1. SiPIN (Si + Ceramics) ==========
   // ============================================================
-  // SiPIN 容器
   name = "SiPIN";
   G4Box *s_sipin = new G4Box(name, 0.5 * g_sipin_X, 0.5 * g_sipin_Y, 0.5 * g_sipin_thickness);
   G4LogicalVolume *l_sipin = new G4LogicalVolume(s_sipin, g_ceramics, name);
   MyPhysicalVolume *p_sipin = new MyPhysicalVolume(0, g_sipin_pos, name, l_sipin, p_world, false, 0, checkOverlaps);
   fVolumeMap[name] = p_sipin;
 
-  // Si 层（顶部，上表面与 SiPIN 上表面平齐）
+  // Si 层（顶部）
   name = gN_sipin_si;
   G4Box *s_si = new G4Box(name, 0.5 * g_sipin_X, 0.5 * g_sipin_Y, 0.5 * g_si_thickness);
   G4LogicalVolume *l_si = new G4LogicalVolume(s_si, g_si_material, name);
@@ -161,10 +163,8 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   MyPhysicalVolume *p_si = new MyPhysicalVolume(0, si_pos_in_sipin, name, l_si, p_sipin, false, 0, checkOverlaps);
   fVolumeMap[name] = p_si;
 
-  // Si 颜色：深蓝色 alpha=0.2
   G4VisAttributes *siVisAtt = new G4VisAttributes(G4Colour(0.0, 0.0, 0.8, 0.2));
   siVisAtt->SetForceSolid(true);
-  siVisAtt->SetVisibility(true);
   l_si->SetVisAttributes(siVisAtt);
 
   // Ceramics 层（底部）
@@ -175,10 +175,8 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   MyPhysicalVolume *p_ceramics = new MyPhysicalVolume(0, ceramics_pos_in_sipin, name, l_ceramics, p_sipin, false, 0, checkOverlaps);
   fVolumeMap[name] = p_ceramics;
 
-  // Ceramics 颜色：白色 alpha=0.5
   G4VisAttributes *ceramicsVisAtt = new G4VisAttributes(G4Colour(1.0, 1.0, 1.0, 0.5));
   ceramicsVisAtt->SetForceSolid(true);
-  ceramicsVisAtt->SetVisibility(true);
   l_ceramics->SetVisAttributes(ceramicsVisAtt);
 
   // ============================================================
@@ -186,86 +184,89 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   // ============================================================
   name = gN_bottom_gap;
   G4Box *s_bottom_gap = new G4Box(name, 0.5 * g_crystalX, 0.5 * g_crystalY, 0.5 * g_bottom_gap_thickness);
-  
-  // 根据配置选择材料
   G4Material* bottom_gap_mat = (g_bottom_gap_material == BOTTOM_GAP_GREASE) ? g_grease_material : g_air_material;
   G4LogicalVolume *l_bottom_gap = new G4LogicalVolume(s_bottom_gap, bottom_gap_mat, name);
   MyPhysicalVolume *p_bottom_gap = new MyPhysicalVolume(0, bottom_gap_pos, name, l_bottom_gap, p_world, false, 0, checkOverlaps);
   fVolumeMap[name] = p_bottom_gap;
 
-  // bottom_gap 颜色
   G4VisAttributes *bottomGapVisAtt;
   if (g_bottom_gap_material == BOTTOM_GAP_GREASE) {
-    // Grease：浅蓝色 alpha=0.5
     bottomGapVisAtt = new G4VisAttributes(G4Colour(0.5, 0.8, 1.0, 0.5));
   } else {
-    // Air：白色 alpha=0.8
     bottomGapVisAtt = new G4VisAttributes(G4Colour(1.0, 1.0, 1.0, 0.8));
   }
   bottomGapVisAtt->SetForceSolid(true);
-  bottomGapVisAtt->SetVisibility(true);
   l_bottom_gap->SetVisAttributes(bottomGapVisAtt);
 
   // ============================================================
-  // ========== 3. Scintillator (实心PTFE → air_gap → crystal) ==========
+  // ========== 3. wrapper (PTFE 壳，用 SubtractionSolid) ==========
   // ============================================================
   //
-  // 方案A：Scintillator 是实心 PTFE 盒子，包含：
-  //   └── air_gap (空气, 偏置使底面与 Scintillator 底面重合)
-  //       └── crystal (GAGG, 偏置使底面与 air_gap 底面重合)
-  //
-  // 通过偏置实现"底部开口"效果：
-  //   crystal_bot = air_gap_bot = Scintillator_bot = bottom_gap_top
-  //   光子从 crystal 向下 → 离开 air_gap → 离开 Scintillator → 进入 bottom_gap
+  // 外框：wrapper_outerX × wrapper_outerY × wrapper_outerZ
+  // 内腔：airgap_innerX × airgap_innerY × airgap_innerZ（底部开口）
+  // 
+  // 内腔偏置：底面与外框底面齐平
+
+  name = gN_scintillator;  // wrapper
   
-  // --- 3.1 Scintillator (实心 PTFE 盒子) ---
-  name = gN_scintillator;
-  G4Box *s_scint = new G4Box(name, 0.5 * scint_outerX, 0.5 * scint_outerY, 0.5 * scint_outerZ);
-  G4LogicalVolume *l_scint = new G4LogicalVolume(s_scint, g_wrapper_material, name);
-  MyPhysicalVolume *p_scint = new MyPhysicalVolume(0, scint_pos, name, l_scint, p_world, false, 0, checkOverlaps);
-  fVolumeMap[name] = p_scint;
+  // 外框实心盒子
+  G4Box *s_wrapper_outer = new G4Box("wrapper_outer", 
+      0.5 * wrapper_outerX, 0.5 * wrapper_outerY, 0.5 * wrapper_outerZ);
+  
+  // 内腔（用于减法）
+  G4Box *s_wrapper_inner = new G4Box("wrapper_inner", 
+      0.5 * airgap_innerX, 0.5 * airgap_innerY, 0.5 * airgap_innerZ);
+  
+  // 内腔偏置：底面与外框底面齐平
+  // inner_center_z (相对于 outer 中心) = -0.5*outerZ + 0.5*innerZ
+  G4ThreeVector inner_offset(0, 0, -0.5 * wrapper_outerZ + 0.5 * airgap_innerZ);
+  
+  // 减法得到壳
+  G4SubtractionSolid *s_wrapper = new G4SubtractionSolid(name, 
+      s_wrapper_outer, s_wrapper_inner, 0, inner_offset);
+  
+  G4LogicalVolume *l_wrapper = new G4LogicalVolume(s_wrapper, g_wrapper_material, name);
+  MyPhysicalVolume *p_wrapper = new MyPhysicalVolume(0, wrapper_pos, name, l_wrapper, p_world, false, 0, checkOverlaps);
+  fVolumeMap[name] = p_wrapper;
 
-  // Scintillator (wrapper) 颜色：白色 alpha=0.5
-  G4VisAttributes *scintVisAtt = new G4VisAttributes(G4Colour(1.0, 1.0, 1.0, 0.7));
-  scintVisAtt->SetForceSolid(true);
-  scintVisAtt->SetVisibility(true);
-  l_scint->SetVisAttributes(scintVisAtt);
+  // wrapper 颜色：白色 alpha=0.7
+  G4VisAttributes *wrapperVisAtt = new G4VisAttributes(G4Colour(1.0, 1.0, 1.0, 0.7));
+  wrapperVisAtt->SetForceSolid(true);
+  l_wrapper->SetVisAttributes(wrapperVisAtt);
 
-  // PTFE 反射表面（应用于 Scintillator 外表面）
-  new G4LogicalSkinSurface("ScintillatorSurface", l_scint, surf_Hreflex);
+  // === PTFE 表面：97.5% 朗伯反射，2.5% 吸收 ===
+  // 使用 SkinSurface 应用于 wrapper 的所有表面（包括内表面）
+  new G4LogicalSkinSurface("WrapperSurface", l_wrapper, surf_Hreflex);
 
-  // --- 3.2 air_gap (Scintillator 的子体积) ---
-  // 偏置使 air_gap 底面与 Scintillator 底面重合
+  // ============================================================
+  // ========== 4. air_gap (World 的子体积，独立于 wrapper) ==========
+  // ============================================================
   name = gN_air_gap;
-  G4Box *s_airgap = new G4Box(name, 0.5 * scint_innerX, 0.5 * scint_innerY, 0.5 * scint_innerZ);
+  G4Box *s_airgap = new G4Box(name, 0.5 * airgap_innerX, 0.5 * airgap_innerY, 0.5 * airgap_innerZ);
   G4LogicalVolume *l_airgap = new G4LogicalVolume(s_airgap, g_world_material, name);
-  // 偏置：air_gap 底面 = Scintillator 底面
-  // air_gap_center_z (相对于 Scintillator 中心) = -0.5*outerZ + 0.5*innerZ
-  G4ThreeVector airgap_pos_in_scint(0, 0, -0.5 * scint_outerZ + 0.5 * scint_innerZ);
-  MyPhysicalVolume *p_airgap = new MyPhysicalVolume(0, airgap_pos_in_scint, name, l_airgap, p_scint, false, 0, checkOverlaps);
+  MyPhysicalVolume *p_airgap = new MyPhysicalVolume(0, airgap_pos, name, l_airgap, p_world, false, 0, checkOverlaps);
   fVolumeMap[name] = p_airgap;
 
-  // air_gap 颜色：透明（不显示）
-  G4VisAttributes *airgapVisAtt = new G4VisAttributes(G4Colour(0.9, 0.7, 0.8, 0.9));
+  // air_gap 颜色：透明淡粉色
+  G4VisAttributes *airgapVisAtt = new G4VisAttributes(G4Colour(0.9, 0.7, 0.8, 0.3));
   airgapVisAtt->SetForceSolid(true);
-  airgapVisAtt->SetVisibility(true);
   l_airgap->SetVisAttributes(airgapVisAtt);
 
-  // --- 3.3 Crystal (air_gap 的子体积) ---
-  // 偏置使 crystal 底面与 air_gap 底面重合
+  // ============================================================
+  // ========== 5. crystal (air_gap 的子体积) ==========
+  // ============================================================
   name = gN_sc_crystal;
   G4Box *s_crystal = new G4Box(name, 0.5 * g_crystalX, 0.5 * g_crystalY, 0.5 * g_crystalZ);
   G4LogicalVolume *l_crystal = new G4LogicalVolume(s_crystal, g_crystal_material, name);
-  // 偏置：crystal 底面 = air_gap 底面
-  // crystal_center_z (相对于 air_gap 中心) = -0.5*innerZ + 0.5*crystalZ
-  G4ThreeVector crystal_pos_in_airgap(0, 0, -0.5 * scint_innerZ + 0.5 * g_crystalZ);
+  
+  // 晶体在 air_gap 中的位置：底面与 air_gap 底面齐平
+  G4ThreeVector crystal_pos_in_airgap(0, 0, -0.5 * airgap_innerZ + 0.5 * g_crystalZ);
   MyPhysicalVolume *p_crystal = new MyPhysicalVolume(0, crystal_pos_in_airgap, name, l_crystal, p_airgap, false, 0, checkOverlaps);
   fVolumeMap[name] = p_crystal;
 
-  // Crystal 颜色：橙黄色 alpha=0.3
+  // Crystal 颜色：橙黄色 alpha=0.2
   G4VisAttributes *crystalVisAtt = new G4VisAttributes(G4Colour(1.0, 0.65, 0.0, 0.2));
   crystalVisAtt->SetForceSolid(true);
-  crystalVisAtt->SetVisibility(true);
   l_crystal->SetVisAttributes(crystalVisAtt);
 
   // === Crystal 表面微粗糙（可选）===
@@ -281,7 +282,15 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   }
 
   // ============================================================
-  // ========== 打印几何体层级和详细信息（遍历式）==========
+  // ========== 6. air_gap → wrapper 边界表面 ==========
+  // ============================================================
+  // 当光子从 air_gap 进入 wrapper 时，触发 PTFE 反射
+  // 注意：由于 air_gap 和 wrapper 不是母子关系，需要 BorderSurface
+  new G4LogicalBorderSurface("AirgapToWrapper", p_airgap, p_wrapper, surf_Hreflex);
+  new G4LogicalBorderSurface("WrapperToAirgap", p_wrapper, p_airgap, surf_Hreflex);
+
+  // ============================================================
+  // ========== 打印几何体信息 ==========
   // ============================================================
   G4cout << "\n" << std::string(80, '=') << G4endl;
   G4cout << "                      GEOMETRY REGISTRY (fVolumeMap)" << G4endl;
@@ -297,11 +306,9 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
     MyPhysicalVolume* pv = kv.second;
     G4ThreeVector absPos = pv->GetAbsolutePosition();
     
-    // 获取几何体形状信息
     G4VSolid* solid = pv->GetLogicalVolume()->GetSolid();
     G4String shapeType = solid->GetEntityType();
     
-    // 获取尺寸信息（针对 G4Box）
     G4String sizeStr = "";
     if (shapeType == "G4Box") {
       G4Box* box = dynamic_cast<G4Box*>(solid);
@@ -309,7 +316,6 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
         G4double hx = box->GetXHalfLength();
         G4double hy = box->GetYHalfLength();
         G4double hz = box->GetZHalfLength();
-        // 如果 Z 尺寸很小（< 1mm），用 μm 显示
         if (hz * 2 < 1.0 * mm) {
           std::ostringstream oss;
           oss << std::fixed << std::setprecision(1) 
@@ -323,7 +329,7 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
         }
       }
     } else if (shapeType == "G4SubtractionSolid") {
-      sizeStr = "(shell)";
+      sizeStr = "(PTFE shell)";
     }
     
     G4cout << std::left << std::setw(20) << volName
@@ -343,9 +349,9 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   G4cout << "│   ├── " << gN_sipin_si << G4endl;
   G4cout << "│   └── " << gN_sipin_ceramics << G4endl;
   G4cout << "├── " << gN_bottom_gap << G4endl;
-  G4cout << "└── " << gN_scintillator << " (PTFE wrapper)" << G4endl;
-  G4cout << "    └── " << gN_air_gap << G4endl;
-  G4cout << "        └── " << gN_sc_crystal << G4endl;
+  G4cout << "├── " << gN_scintillator << " (PTFE shell, SubtractionSolid)" << G4endl;
+  G4cout << "└── " << gN_air_gap << " (independent of wrapper)" << G4endl;
+  G4cout << "    └── " << gN_sc_crystal << G4endl;
   G4cout << std::string(60, '=') << "\n" << G4endl;
 
   // ========== 边界对齐检查 ==========
@@ -353,7 +359,6 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   G4cout << "              BOUNDARY ALIGNMENT CHECK" << G4endl;
   G4cout << std::string(60, '-') << G4endl;
   
-  // 使用 fVolumeMap 获取绝对位置
   G4ThreeVector si_abs = fVolumeMap[gN_sipin_si]->GetAbsolutePosition();
   G4ThreeVector bg_abs = fVolumeMap[gN_bottom_gap]->GetAbsolutePosition();
   G4ThreeVector airgap_abs = fVolumeMap[gN_air_gap]->GetAbsolutePosition();
@@ -362,7 +367,7 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   G4double si_top = si_abs.z() + 0.5 * g_si_thickness;
   G4double bg_bot = bg_abs.z() - 0.5 * g_bottom_gap_thickness;
   G4double bg_top = bg_abs.z() + 0.5 * g_bottom_gap_thickness;
-  G4double airgap_bot = airgap_abs.z() - 0.5 * scint_innerZ;
+  G4double airgap_bot = airgap_abs.z() - 0.5 * airgap_innerZ;
   G4double crystal_bot = crystal_abs.z() - 0.5 * g_crystalZ;
   
   auto printCheck = [](const char* desc, G4double val, G4double ref, const char* refName) {
@@ -383,7 +388,7 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
 
   G4cout << std::string(60, '-') << "\n" << G4endl;
 
-  // === 注册所有几何体到全局注册表（供 SteppingAction 使用）===
+  // === 注册所有几何体到全局注册表 ===
   for (const auto& kv : fVolumeMap) {
     GeometryRegistry::Register(kv.first, kv.second);
   }

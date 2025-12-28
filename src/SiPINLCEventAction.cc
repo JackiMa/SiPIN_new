@@ -70,6 +70,7 @@ void SiPINLCEventAction::BeginOfEventAction(const G4Event*)
     fEscapePTFE = 0;
     fEscapeGrease = 0;
     fEscapeOther = 0;
+    fEscapeWorld = 0;
     fLossIQE = 0;
     fThetaSumDeg = 0.0;
     fThetaCount = 0;
@@ -138,6 +139,7 @@ void SiPINLCEventAction::EndOfEventAction(const G4Event* event)
         fEscapePTFE,
         fEscapeGrease,
         fEscapeOther,
+        fEscapeWorld,
         fLossIQE,
         fThetaSumDeg,
         fThetaCount,

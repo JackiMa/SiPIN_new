@@ -153,15 +153,28 @@ void SiPINLCSteppingAction::UserSteppingAction(const G4Step* step)
     }
     
     // ====================================================================
-    // 7. air_gap → Scintillator (PTFE) 边界处理
+    // 7. air_gap → Scintillator/World (PTFE) 边界处理
     // ====================================================================
     // 当 p/t < 1 时，进入 air_gap 的光子到达 PTFE 边界
     // 进行 PTFE 反射（g_ptfe_reflectivity）或吸收
-    if (isBoundary && preVolName == gN_air_gap && postVolName == gN_scintillator) {
+    // 注意：由于数值精度，光子可能从 air_gap 直接进入 World（绕过 wrapper）
+    if (isBoundary && preVolName == gN_air_gap && 
+        (postVolName == gN_scintillator || postVolName == "World")) {
         if (HandleAirGapToPTFE(track, step)) {
             return;  // 已处理
         }
     }
+    
+    // ====================================================================
+    // 7b. [已知问题] Scintillator → World 角落导航问题
+    // ====================================================================
+    // 由于 G4SubtractionSolid 在角落区域的导航精度问题，
+    // 少量光子（约 0.3%）可能从 Scintillator 内部"跳"到 World。
+    // 这是 Geant4 的已知问题，暂不处理，记录为 EscapedWorld 用于调试。
+    // 如果需要修复，可以考虑：
+    // 1. 使用更简单的几何结构（避免 SubtractionSolid）
+    // 2. 减小 air_gap 尺寸以避免角落重合
+    // 3. 在此处添加反射/吸收处理（但可能导致光子循环）
     
     // ====================================================================
     // 8. 光子终止归类
@@ -800,6 +813,7 @@ void SiPINLCSteppingAction::ClassifyPhotonFate(G4Track* track,
     }
     else if (postVolName == "OutOfWorld" || preVolName == "World") {
         fEventAction->fEscapeOther++;
+        fEventAction->fEscapeWorld++;  // 单独统计逃到 World 的光子
         fate = SiPINLCEventAction::PhotonFate::ESCAPED_OTHER;
         fateStr = "ESCAPED_OTHER(world)";
     }

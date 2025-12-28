@@ -180,16 +180,30 @@ inline G4double g_ptfe_reflectivity = 0.975;   // 默认 97.5%
 
 inline G4int g_sipin_pdet_mode = 2;  // 0=off, 1=const, 2=csv
 
+// --- SiPIN 型号选择 ---
+// 0 = S3590-09 (标准，无环氧窗)
+// 1 = S3590-08 (有环氧窗，QE 略低)
+inline G4int g_sipin_model = 0;
+
 // --- 常数模式参数 ---
 inline G4double g_sipin_pdet_const = 1.0;
 
-// --- CSV 表文件路径（相对于 build/）---
-inline G4String g_sipin_pdet_csv_air = 
-    "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_air_improved.csv";
-inline G4String g_sipin_pdet_csv_grease = 
-    "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_grease_improved.csv";
-inline G4String g_sipin_pdet_csv_gagg = 
-    "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_gagg_improved.csv";
+// --- RTA 表文件路径（相对于 build/）---
+// 新格式: wavelength_nm, theta_deg, R, T, A
+// 三路判决: p_det = IQE*T, p_die = A + (1-IQE)*T, p_ref = R
+// S3590-09 (无环氧窗，A=0)
+inline G4String g_sipin_rta_csv_s3590_09_air = 
+    "../help/data/sipin_RTA_s3590_09_air.csv";
+inline G4String g_sipin_rta_csv_s3590_09_grease = 
+    "../help/data/sipin_RTA_s3590_09_grease.csv";
+inline G4String g_sipin_rta_csv_s3590_09_gagg = 
+    "../help/data/sipin_RTA_s3590_09_gagg.csv";
+// S3590-08 (有环氧窗，A>0 包含 epoxy 吸收)
+inline G4String g_sipin_rta_csv_s3590_08_air = 
+    "../help/data/sipin_RTA_s3590_08_air.csv";
+inline G4String g_sipin_rta_csv_s3590_08_grease = 
+    "../help/data/sipin_RTA_s3590_08_grease.csv";
+
 
 // --- IQE（内量子效率）---
 inline G4double g_sipin_iqe = 0.9739;

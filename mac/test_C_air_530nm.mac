@@ -1,0 +1,46 @@
+# 场景 C - Air：验证新几何 (SubtractionSolid wrapper)
+# 理论效率: 69.8%, 预期模拟: ~67%
+# 日期: 2025-12-28
+# 
+# 几何结构：
+#   World
+#   ├── SiPIN (Si + Ceramics)
+#   ├── wrapper (PTFE shell, SubtractionSolid) ← 挖空的壳
+#   ├── bottom_gap (Air)
+#   └── air_gap (独立于 wrapper)
+#       └── crystal (GAGG)
+
+/run/numberOfThreads 16
+/control/verbose 0
+/run/verbose 0
+/tracking/verbose 0
+/run/initialize
+
+# SiPIN 配置：hit Si 即计数
+/SiPINLC/sipin/pdetMode 0
+
+# 几何配置：p=t=1 (100% 贴合，用于验证)
+/SiPINLC/geometry/bottomGapMaterial 0
+/SiPINLC/geometry/sideContactRatio 1.0
+/SiPINLC/geometry/topContactRatio 1.0
+
+# 禁用晶体吸收
+/SiPINLC/material/absorptionScale 10000.0
+
+# 晶体表面粗糙度
+/SiPINLC/geometry/crystalSigmaAlpha 0.1 rad
+
+# 关闭 wallModel（使用概率贴合逻辑）
+/SiPINLC/sanity/wallModel 0
+
+# 重建几何
+/SiPINLC/geometry/rebuild
+
+# 粒子源：晶体中心各向同性发射
+/SiPINLC/source/mode 0
+/SiPINLC/source/particle opticalphoton
+/SiPINLC/source/energy 2.34 eV
+/SiPINLC/source/position 0 0 0 mm
+/SiPINLC/source/isotropic true
+
+/run/beamOn 100000

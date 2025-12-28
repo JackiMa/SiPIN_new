@@ -126,6 +126,12 @@ SiPINLCParameterMessenger::SiPINLCParameterMessenger()
     fSipinPdetModeCmd->SetRange("mode>=0 && mode<=2");
     fSipinPdetModeCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
+    fSipinModelCmd = new G4UIcmdWithAnInteger("/SiPINLC/sipin/model", this);
+    fSipinModelCmd->SetGuidance("Set SiPIN model: 0=S3590-09 (no window), 1=S3590-08 (epoxy window).");
+    fSipinModelCmd->SetParameterName("model", false);
+    fSipinModelCmd->SetRange("model>=0 && model<=1");
+    fSipinModelCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
     fSipinPdetConstCmd = new G4UIcmdWithADouble("/SiPINLC/sipin/pdetConst", this);
     fSipinPdetConstCmd->SetGuidance("Set constant P_det (when pdetMode=1).");
     fSipinPdetConstCmd->SetParameterName("pdet", false);
@@ -200,6 +206,7 @@ SiPINLCParameterMessenger::~SiPINLCParameterMessenger()
     
     // SiPIN
     delete fSipinPdetModeCmd;
+    delete fSipinModelCmd;
     delete fSipinPdetConstCmd;
     delete fSipinIqeCmd;
     delete fBottomContactRatioCmd;
@@ -327,6 +334,11 @@ void SiPINLCParameterMessenger::SetNewValue(G4UIcommand* command, G4String newVa
     else if (command == fSipinPdetModeCmd) {
         g_sipin_pdet_mode = fSipinPdetModeCmd->GetNewIntValue(newValue);
         G4cout << "P_det mode = " << g_sipin_pdet_mode << G4endl;
+    }
+    else if (command == fSipinModelCmd) {
+        g_sipin_model = fSipinModelCmd->GetNewIntValue(newValue);
+        G4String modelName = (g_sipin_model == 0) ? "S3590-09 (no window)" : "S3590-08 (epoxy window)";
+        G4cout << "SiPIN model = " << g_sipin_model << " (" << modelName << ")" << G4endl;
     }
     else if (command == fSipinPdetConstCmd) {
         g_sipin_pdet_const = fSipinPdetConstCmd->GetNewDoubleValue(newValue);
