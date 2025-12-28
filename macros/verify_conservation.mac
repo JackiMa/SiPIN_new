@@ -1,0 +1,31 @@
+# ============================================================================
+# 验证实验 F: 守恒检查
+# 目的: 验证光子守恒 - 所有产生的光子必须去往某个确定的通道
+# 预期: N_generated = N_detected + N_IQE_loss + N_crystal_absorbed + N_wall_absorbed + N_escaped
+# ============================================================================
+
+# --- 几何设置 (在 initialize 之前) ---
+# 无 grease，测试 TMM Air→Si 模型
+/SiPINLC/geometry/greaseThickness 0 mm
+/SiPINLC/geometry/bottomAirGap 10 um
+/SiPINLC/geometry/topAirGap 0.1 mm
+/SiPINLC/geometry/sideGap 0.1 mm
+
+# --- SiPIN 模型设置 ---
+/SiPINLC/sipin/pdetMode 2
+/SiPINLC/sipin/iqe 0.9739
+/SiPINLC/sipin/bottomContactRatio 0.0
+/SiPINLC/sipin/specularFraction 1.0
+/SiPINLC/sipin/maxInterfaceHits 20000
+
+# --- 使用真实 PTFE 反射 (不用 sanity wall) ---
+/SiPINLC/sanity/wallModel 0
+
+# --- 初始化 ---
+/run/initialize
+
+# --- 快速测试 (100 光子) ---
+/run/beamOn 100
+
+# --- 完整测试 (100000 光子) ---
+# /run/beamOn 100000

@@ -1,0 +1,18 @@
+# 验证侧面贴合概率 p = 0.5
+# 预期：p > 0 会让部分光子"直接"打到 PTFE（漫反射），可能减少侧面逃逸
+
+/run/initialize
+
+# 设置侧面贴合概率 p = 0.5
+/SiPINLC/geometry/sideContactRatio 0.5
+
+# 无 grease
+/SiPINLC/geometry/greaseThickness 0.0
+
+# 直接发射光子
+/gun/particle opticalphoton
+/gun/energy 2.0 eV
+/gun/position 0 0 0 mm
+
+/run/beamOn 10000
+

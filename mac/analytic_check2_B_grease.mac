@@ -1,0 +1,27 @@
+# Scenario B-Grease: Lambertian R=100% + Grease 耦合
+# 理论: ε_col → 1.0（朗伯漫反射打乱角度，所有光子最终都能到达底面）
+# 壁面：100% 朗伯反射（wallModel=2, R=1.0）
+/control/verbose 0
+/run/verbose 0
+/tracking/verbose 0
+/SiPINLC/sipin/pdetMode 0
+/SiPINLC/geometry/greaseThickness 0.1 mm
+/SiPINLC/geometry/bottomAirGap 0 um
+/SiPINLC/geometry/topAirGap 0.10 mm
+/SiPINLC/geometry/sideGap 0.10 mm
+/SiPINLC/geometry/sideContactRatio 0.0
+/SiPINLC/geometry/crystalSigmaAlpha 0.0 rad
+# 禁用晶体吸收（吸收长度 ×100）
+/SiPINLC/material/absorptionScale 100.0
+# wallModel=2: 朗伯反射; wallReflectivity=1.0: 100% 反射
+/SiPINLC/sanity/wallModel 2
+/SiPINLC/sanity/wallReflectivity 1.0
+/SiPINLC/sanity/wallApplySide true
+/SiPINLC/sanity/wallApplyTop true
+/run/initialize
+/run/beamOn 10000
+
+/SiPINLC/sanity/wallApplySide true
+/SiPINLC/sanity/wallApplyTop true
+/run/initialize
+/run/beamOn 10000

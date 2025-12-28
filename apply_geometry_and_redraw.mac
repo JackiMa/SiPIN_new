@@ -1,0 +1,18 @@
+# Apply geometry changes and safely redraw visualization (UIQt/OGL friendly).
+#
+# Usage:
+#  - After changing any geometry-dependent parameters (e.g. crystalSigmaAlpha),
+#    execute this macro (or click the corresponding GUI button).
+#
+# Why:
+#  - Doing /vis/viewer/refresh or /vis/viewer/flush while the scene has "No world"
+#    (typical right after geometry rebuild/reinitialize) can crash some Geant4 UI/vis setups.
+
+/SiPINLC/geometry/rebuild
+/control/execute vis_after_rebuild.mac
+
+
+
+
+
+

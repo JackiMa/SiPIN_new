@@ -77,14 +77,33 @@ inline G4double g_crystal_sigma_alpha = 0.0;  // rad
 // SiPIN 探测概率模型（用于 grease(or airgap) → Si 界面）
 // p_det = 1 - R(λ,θ) 由你拟合 Si3N4 厚度的 TMM + 厂商 QE 得到
 // mode:
-//   0: 关闭（保持“几何到达就计数+kill”的旧行为，仅用于debug）
+//   0: 关闭（保持"几何到达就计数+kill"的旧行为，仅用于debug）
 //   1: 常数 p_det = g_sipin_pdet_const（单元验证用）
-//   2: CSV 查表 p_det(λ_nm, θ_deg)（真实模型）
+//   2: CSV 查表 p_det(λ_nm, θ_deg)（真实模型，三分支：反射/探测/IQE损失）
 inline G4int g_sipin_pdet_mode = 2;  // 1=常数模式, 2=CSV查表
 inline G4double g_sipin_pdet_const = 1.0;  // 常数模式参数（mode=2时不用）
-inline G4String g_sipin_pdet_csv = "spectrum/sipin_pdet_dummy.csv";  // CSV 查表文件
+
+// TMM 表文件路径（mode=2 时使用）
+// 注意：路径相对于运行时的工作目录（通常是 build/）
+inline G4String g_sipin_pdet_csv_air = "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_air_improved.csv";
+inline G4String g_sipin_pdet_csv_grease = "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_grease_improved.csv";
+inline G4String g_sipin_pdet_csv_gagg = "../SiPIN_绝对光产额测量/drafts/model/tmm_sipin_pdet/results/sipin_pdet_gagg_improved.csv";
+// 旧版兼容（mode=2 且 preVolume 不明确时的 fallback）
+inline G4String g_sipin_pdet_csv = "spectrum/sipin_pdet_dummy.csv";  // CSV 查表文件 (legacy)
+
+// 内量子效率 IQE：吸收后产生光电子的概率（典型值 0.9739）
+inline G4double g_sipin_iqe = 0.9739;
+
+// 底面贴合概率 q（无 grease 时使用）
+// q=1: 晶体完全贴合 Si（GAGG→Si TMM）
+// q=0: 晶体与 Si 之间有空气层（GAGG→Air Fresnel + Air→Si TMM）
+inline G4double g_bottom_contact_ratio = 0.0;
+
+// Si 界面反射类型：1.0 = 纯镜面反射, 0.0 = 纯漫反射
+inline G4double g_si_specular_fraction = 1.0;
+
 // 防止 p_det 很小/为0 时光子在 Si 界面附近来回反射导致运行时间爆炸
-// 该上限只对 pdetMode!=0 的“手动反射模型”生效；超过后直接 kill（视为未探测到）
+// 该上限只对 pdetMode!=0 的"手动反射模型"生效；超过后直接 kill（视为未探测到）
 inline G4int g_sipin_max_interface_hits = 20000;
 /*
         ↑ z
@@ -129,9 +148,15 @@ inline G4double g_crystalX = 0.5 * cm;
 inline G4double g_crystalY = 0.5 * cm;
 inline G4double g_crystalZ = 0.5 * cm;                                                  
 inline G4Material *g_wrapper_material = MyMaterials::PVC(); 
+
+// 吸收长度缩放因子（用于 analytic_check2 场景验证）
+// 1.0 = 正常吸收; 10.0 = 吸收长度 ×10（弱化吸收）; 100.0 = 几乎无吸收
+inline G4double g_absorption_scale = 1.0;
+
+// 晶体材料（将在 DetectorConstruction 中根据 g_absorption_scale 动态创建）
 // inline G4Material *g_crystal_material = MyMaterials::PVC(); 
 // inline G4Material *g_crystal_material = MyMaterials::LuAG_Ce(); 
-inline G4Material *g_crystal_material = MyMaterials::GAGG_Ce_Mg(20000, 1, -1);  // 恢复正常吸收长度 
+inline G4Material *g_crystal_material = nullptr;  // 将在 DetectorConstruction 中初始化
 // inline G4Material *g_crystal_material = MyMaterials::LYSO(35000, 1, -1); 
 // inline G4Material *g_crystal_material = MyMaterials::BGO(8000, 1, -1); 
 // inline G4Material *g_crystal_material = MyMaterials::CsI_Tl(30000, 1, -1); 

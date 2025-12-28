@@ -156,9 +156,46 @@ SiPINLCParameterMessenger::SiPINLCParameterMessenger()
     fSipinPdetConstCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
     fSipinPdetFileCmd = new G4UIcmdWithAString("/SiPINLC/sipin/pdetFile", this);
-    fSipinPdetFileCmd->SetGuidance("Set CSV file path for P_det(λ_nm, θ_deg) when pdetMode=2.");
+    fSipinPdetFileCmd->SetGuidance("Set CSV file path for P_det (legacy, for backward compatibility).");
     fSipinPdetFileCmd->SetParameterName("path", false);
     fSipinPdetFileCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+    fSipinPdetFileAirCmd = new G4UIcmdWithAString("/SiPINLC/sipin/pdetFileAir", this);
+    fSipinPdetFileAirCmd->SetGuidance("Set CSV file path for Air→Si P_det table (pdetMode=2).");
+    fSipinPdetFileAirCmd->SetParameterName("path", false);
+    fSipinPdetFileAirCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+    fSipinPdetFileGreaseCmd = new G4UIcmdWithAString("/SiPINLC/sipin/pdetFileGrease", this);
+    fSipinPdetFileGreaseCmd->SetGuidance("Set CSV file path for Grease→Si P_det table (pdetMode=2).");
+    fSipinPdetFileGreaseCmd->SetParameterName("path", false);
+    fSipinPdetFileGreaseCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+    fSipinPdetFileGaggCmd = new G4UIcmdWithAString("/SiPINLC/sipin/pdetFileGagg", this);
+    fSipinPdetFileGaggCmd->SetGuidance("Set CSV file path for GAGG→Si P_det table (pdetMode=2, contact case).");
+    fSipinPdetFileGaggCmd->SetParameterName("path", false);
+    fSipinPdetFileGaggCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+    fSipinIqeCmd = new G4UIcmdWithADouble("/SiPINLC/sipin/iqe", this);
+    fSipinIqeCmd->SetGuidance("Set Internal Quantum Efficiency (IQE) for Si photodiode.");
+    fSipinIqeCmd->SetGuidance("Typical value: 0.9739. Range: 0.0 to 1.0.");
+    fSipinIqeCmd->SetParameterName("iqe", false);
+    fSipinIqeCmd->SetRange("iqe>=0. && iqe<=1.");
+    fSipinIqeCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+    fBottomContactRatioCmd = new G4UIcmdWithADouble("/SiPINLC/sipin/bottomContactRatio", this);
+    fBottomContactRatioCmd->SetGuidance("Set bottom contact probability q (0~1) when no grease.");
+    fBottomContactRatioCmd->SetGuidance("q=1: crystal fully contacts Si (GAGG→Si TMM).");
+    fBottomContactRatioCmd->SetGuidance("q=0: air gap between crystal and Si (Air→Si TMM).");
+    fBottomContactRatioCmd->SetParameterName("q", false);
+    fBottomContactRatioCmd->SetRange("q>=0. && q<=1.");
+    fBottomContactRatioCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+    fSiSpecularFractionCmd = new G4UIcmdWithADouble("/SiPINLC/sipin/specularFraction", this);
+    fSiSpecularFractionCmd->SetGuidance("Set Si reflection type: 1.0=pure specular, 0.0=pure diffuse.");
+    fSiSpecularFractionCmd->SetGuidance("Intermediate values blend specular and Lambertian reflection.");
+    fSiSpecularFractionCmd->SetParameterName("f", false);
+    fSiSpecularFractionCmd->SetRange("f>=0. && f<=1.");
+    fSiSpecularFractionCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
     fSipinMaxInterfaceHitsCmd = new G4UIcmdWithAnInteger("/SiPINLC/sipin/maxInterfaceHits", this);
     fSipinMaxInterfaceHitsCmd->SetGuidance("Safety cap: maximum number of grease/airgap -> Si interface hits per photon.");
@@ -210,6 +247,12 @@ SiPINLCParameterMessenger::~SiPINLCParameterMessenger()
     delete fSipinPdetModeCmd;
     delete fSipinPdetConstCmd;
     delete fSipinPdetFileCmd;
+    delete fSipinPdetFileAirCmd;
+    delete fSipinPdetFileGreaseCmd;
+    delete fSipinPdetFileGaggCmd;
+    delete fSipinIqeCmd;
+    delete fBottomContactRatioCmd;
+    delete fSiSpecularFractionCmd;
     delete fSipinMaxInterfaceHitsCmd;
     delete fSanityWallModelCmd;
     delete fSanityWallReflectivityCmd;
@@ -311,11 +354,12 @@ void SiPINLCParameterMessenger::SetNewValue(G4UIcommand* command, G4String newVa
     }
     // Material parameters
     else if (command == fAbsorptionScaleCmd) {
-        // 这个需要在材料重建时使用
-        G4double scale = fAbsorptionScaleCmd->GetNewDoubleValue(newValue);
+        g_absorption_scale = fAbsorptionScaleCmd->GetNewDoubleValue(newValue);
+        // 重置材料指针，强制下次 Construct() 时重新创建
+        g_crystal_material = nullptr;
         G4cout << "=== Parameter Update ===" << G4endl;
-        G4cout << "Absorption scale factor: " << scale << G4endl;
-        G4cout << "NOTE: Requires geometry rebuild (/run/reinitializeGeometry)" << G4endl;
+        G4cout << "Absorption scale factor: " << g_absorption_scale << G4endl;
+        G4cout << "NOTE: Requires geometry rebuild (/run/reinitializeGeometry or /run/initialize)" << G4endl;
     }
     else if (command == fEffectiveAbsLengthCmd) {
         G4double length = fEffectiveAbsLengthCmd->GetNewDoubleValue(newValue);
@@ -343,7 +387,37 @@ void SiPINLCParameterMessenger::SetNewValue(G4UIcommand* command, G4String newVa
     else if (command == fSipinPdetFileCmd) {
         g_sipin_pdet_csv = newValue;
         G4cout << "=== Parameter Update ===" << G4endl;
-        G4cout << "SiPIN P_det CSV file set to: " << g_sipin_pdet_csv << G4endl;
+        G4cout << "SiPIN P_det CSV file (legacy) set to: " << g_sipin_pdet_csv << G4endl;
+    }
+    else if (command == fSipinPdetFileAirCmd) {
+        g_sipin_pdet_csv_air = newValue;
+        G4cout << "=== Parameter Update ===" << G4endl;
+        G4cout << "SiPIN P_det Air CSV file set to: " << g_sipin_pdet_csv_air << G4endl;
+    }
+    else if (command == fSipinPdetFileGreaseCmd) {
+        g_sipin_pdet_csv_grease = newValue;
+        G4cout << "=== Parameter Update ===" << G4endl;
+        G4cout << "SiPIN P_det Grease CSV file set to: " << g_sipin_pdet_csv_grease << G4endl;
+    }
+    else if (command == fSipinPdetFileGaggCmd) {
+        g_sipin_pdet_csv_gagg = newValue;
+        G4cout << "=== Parameter Update ===" << G4endl;
+        G4cout << "SiPIN P_det GAGG CSV file set to: " << g_sipin_pdet_csv_gagg << G4endl;
+    }
+    else if (command == fSipinIqeCmd) {
+        g_sipin_iqe = fSipinIqeCmd->GetNewDoubleValue(newValue);
+        G4cout << "=== Parameter Update ===" << G4endl;
+        G4cout << "SiPIN IQE set to: " << g_sipin_iqe << G4endl;
+    }
+    else if (command == fBottomContactRatioCmd) {
+        g_bottom_contact_ratio = fBottomContactRatioCmd->GetNewDoubleValue(newValue);
+        G4cout << "=== Parameter Update ===" << G4endl;
+        G4cout << "Bottom contact ratio q set to: " << g_bottom_contact_ratio << G4endl;
+    }
+    else if (command == fSiSpecularFractionCmd) {
+        g_si_specular_fraction = fSiSpecularFractionCmd->GetNewDoubleValue(newValue);
+        G4cout << "=== Parameter Update ===" << G4endl;
+        G4cout << "Si specular fraction set to: " << g_si_specular_fraction << G4endl;
     }
     else if (command == fSipinMaxInterfaceHitsCmd) {
         g_sipin_max_interface_hits = fSipinMaxInterfaceHitsCmd->GetNewIntValue(newValue);

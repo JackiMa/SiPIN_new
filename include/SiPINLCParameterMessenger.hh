@@ -56,7 +56,13 @@ private:
     // SiPIN PDE/TMM boundary model
     G4UIcmdWithAnInteger* fSipinPdetModeCmd;     // 0/1/2
     G4UIcmdWithADouble*   fSipinPdetConstCmd;    // const p_det
-    G4UIcmdWithAString*   fSipinPdetFileCmd;     // CSV file
+    G4UIcmdWithAString*   fSipinPdetFileCmd;     // CSV file (legacy)
+    G4UIcmdWithAString*   fSipinPdetFileAirCmd;    // CSV file for Air→Si
+    G4UIcmdWithAString*   fSipinPdetFileGreaseCmd; // CSV file for Grease→Si
+    G4UIcmdWithAString*   fSipinPdetFileGaggCmd;   // CSV file for GAGG→Si
+    G4UIcmdWithADouble*   fSipinIqeCmd;            // Internal Quantum Efficiency
+    G4UIcmdWithADouble*   fBottomContactRatioCmd;  // Bottom contact probability q
+    G4UIcmdWithADouble*   fSiSpecularFractionCmd;  // Si reflection type (1=specular, 0=diffuse)
     G4UIcmdWithAnInteger* fSipinMaxInterfaceHitsCmd; // safety cap
 
     // Sanity-check wall override (analytic-friendly)

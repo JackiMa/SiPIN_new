@@ -1,0 +1,25 @@
+# 验证晶体表面粗糙度 sigma_alpha 对困光的影响
+# 预期：sigma_alpha > 0 会打破 TIR 困光，减少晶体自吸收
+
+/run/initialize
+
+# 设置粗糙度 (典型值 0.1-0.3 rad, 约 6-17 度)
+/SiPINLC/geometry/crystalSigmaAlpha 0.1
+
+# 无 grease，使用 Air→Si
+/SiPINLC/geometry/greaseThickness 0.0
+
+# 重建几何
+/SiPINLC/geometry/rebuild
+
+# 直接发射光子到晶体
+/gun/particle opticalphoton
+/gun/energy 2.0 eV
+/gun/position 0 0 0 mm
+
+/run/beamOn 10000
+
+
+
+
+

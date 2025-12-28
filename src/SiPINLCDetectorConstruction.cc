@@ -62,6 +62,13 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
   // G4bool checkOverlaps = false;
   G4String name; // 各个实体的name
 
+  // === 动态创建晶体材料（根据 g_absorption_scale 设置吸收长度缩放）===
+  // g_absorption_scale: 1.0 = 正常; 10.0 = 吸收长度×10（弱化吸收）
+  if (g_crystal_material == nullptr) {
+    g_crystal_material = MyMaterials::GAGG_Ce_Mg(20000, g_absorption_scale, -1);
+    G4cout << "[Material] Crystal material created with absorption scale = " << g_absorption_scale << G4endl;
+  }
+
   // ------------- Volumes --------------
   // s_ for soild_
   // l_ for logical_
@@ -231,7 +238,7 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
     if (grease_effective > 0.0)
     {
       name = "optical_grease";
-      // grease slab at bottom of sc_gap, XY matches crystal bottom
+      // grease slab at bottom of sc_gap, XY 与晶体完全相同
       const G4ThreeVector grease_pos_in_gap(0, 0, -0.5 * gapZ + 0.5 * grease_effective);
       G4Box *s_grease = new G4Box(name, 0.5 * g_crystalX, 0.5 * g_crystalY, 0.5 * grease_effective);
       G4LogicalVolume *l_grease = new G4LogicalVolume(s_grease, g_grease_material, name);
@@ -242,6 +249,29 @@ G4VPhysicalVolume *SiPINLCDetectorConstruction::Construct()
       greaseVisAtt->SetForceSolid(true);
       greaseVisAtt->SetVisibility(true);
       l_grease->SetVisAttributes(greaseVisAtt);
+    }
+    else
+    {
+      // 无 grease 时：在 sc_gap 底部创建 sc_bottom_gap 层
+      // 用于 SteppingAction 中检测 "sc_bottom_gap → sipin_si" 边界
+      // 这样可以区分"贴合"（直接 GAGG→Si TMM）和"不贴合"（Air→Si TMM）两种情况
+      // 注意：sc_bottom_gap 应该覆盖整个 bottom_gap 区域，与晶体底面接触
+      name = "sc_bottom_gap";
+      
+      const G4double bottomGapThickness = bottom_gap;  // 使用完整的 bottom_gap 厚度
+      const G4ThreeVector bottomGap_pos_in_gap(0, 0, -0.5 * gapZ + 0.5 * bottomGapThickness);
+      // sc_bottom_gap 尺寸与晶体相同
+      G4Box *s_bottomGap = new G4Box(name, 0.5 * g_crystalX, 0.5 * g_crystalY, 0.5 * bottomGapThickness);
+      G4LogicalVolume *l_bottomGap = new G4LogicalVolume(s_bottomGap, g_world_material, name);
+      MyPhysicalVolume *p_bottomGap = new MyPhysicalVolume(0, bottomGap_pos_in_gap, name, l_bottomGap, p_gap, false, 0, checkOverlaps);
+      fVolumeMap[name] = p_bottomGap;
+
+      G4VisAttributes *bottomGapVisAtt = new G4VisAttributes(G4Colour(0.8, 0.8, 1.0, 0.3));
+      bottomGapVisAtt->SetForceSolid(true);
+      bottomGapVisAtt->SetVisibility(true);
+      l_bottomGap->SetVisAttributes(bottomGapVisAtt);
+      
+      G4cout << "[Geometry] sc_bottom_gap layer created (" << bottomGapThickness/um << " um thick) for TMM contact ratio modeling" << G4endl;
     }
 
     // Crystal position inside sc_gap: above bottom layer (grease or thin air gap)

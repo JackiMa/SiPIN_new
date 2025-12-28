@@ -15,5 +15,9 @@
 #### SourcePosition
 - 所抽样的放射源位置分布
 
+## 工具
+
+- Geant4 stepping table 轨迹可视化（GUI/CLI）：见 `docs/g4_track_viewer_gui.md`（脚本：`scripts/g4_track_viewer_gui.py`）
+
 # TODO
 增加hit到si的角度分布进行统计

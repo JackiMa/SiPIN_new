@@ -48,12 +48,21 @@
 #include "config.hh"
 #include "SiPINLCRunStats.hh"
 
+// 外部声明 p 值统计函数（定义在 SteppingAction 中）
+// extern void PrintPStats();
+// extern void ResetPStats();
+
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 SiPINLCRunAction::SiPINLCRunAction(SiPINLCPrimaryGeneratorAction *prim)
     : G4UserRunAction(), fRun(nullptr), fPrimary(prim)
 {
   // Register accumulables for MT-safe run summaries (no RTTI required).
-  SiPINLCRunStats::Instance().RegisterAccumulables();
+  // 使用静态标志确保只注册一次（多线程下每个线程都会创建 RunAction）
+  static G4bool accumulablesRegistered = false;
+  if (!accumulablesRegistered) {
+    SiPINLCRunStats::Instance().RegisterAccumulables();
+    accumulablesRegistered = true;
+  }
 
   auto analysisManager = G4AnalysisManager::Instance();
   analysisManager->SetVerboseLevel(1);
@@ -123,6 +132,9 @@ void SiPINLCRunAction::BeginOfRunAction(const G4Run *)
 {
   // Reset accumulables (thread-local) at the beginning of each run.
   SiPINLCRunStats::Instance().Reset();
+  
+  // 重置 p 值统计
+  // ResetPStats();
 
   if (fPrimary)
   {
@@ -195,7 +207,9 @@ void SiPINLCRunAction::EndOfRunAction(const G4Run * run)
               << "Escaped_TopAir,"
               << "Escaped_SideAir,"
               << "Escaped_PTFE,"
+              << "Escaped_Grease,"
               << "Escaped_Other,"
+              << "Loss_IQE,"
               << "Mean_IncidenceAngle_deg,"
               << "Mean_HitCount" << "\n";
     }
@@ -218,7 +232,9 @@ void SiPINLCRunAction::EndOfRunAction(const G4Run * run)
     const G4int escapeTopAir = stats.EscTop();
     const G4int escapeSideAir = stats.EscSide();
     const G4int escapePTFE = stats.EscPTFE();
+    const G4int escapeGrease = stats.EscGrease();
     const G4int escapeOther = stats.EscOther();
+    const G4int lossIQE = stats.LossIQE();
     
     // === 论文所需：入射角和撞击次数的均值 ===
     const G4int thetaN = stats.ThetaCount();
@@ -236,7 +252,9 @@ void SiPINLCRunAction::EndOfRunAction(const G4Run * run)
             << escapeTopAir << ","
             << escapeSideAir << ","
             << escapePTFE << ","
+            << escapeGrease << ","
             << escapeOther << ","
+            << lossIQE << ","
             << meanTheta << ","
             << meanHitCount << "\n";
 
@@ -245,6 +263,11 @@ void SiPINLCRunAction::EndOfRunAction(const G4Run * run)
   }
   analysisManager->Write();
   analysisManager->CloseFile();
+
+  // 打印 p 值统计
+  if (isMaster) {
+    // PrintPStats();
+  }
 
   G4cout << "Data written and file closed." << G4endl;
 }
@@ -266,6 +289,18 @@ G4String SiPINLCRunAction::getNewfileName(G4String baseFileName)
     std::stringstream ss;
     ss << baseFileName;
     if (fileIndex > 0)
+    {
+      ss << "(" << fileIndex << ")";
+    }
+    ss << fileExtension;
+    fileName = ss.str();
+    fileIndex++;
+  } while (fileExists(fileName));
+
+  return fileName;
+}
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+
     {
       ss << "(" << fileIndex << ")";
     }

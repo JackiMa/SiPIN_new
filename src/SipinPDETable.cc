@@ -1,4 +1,5 @@
 #include "SipinPDETable.hh"
+#include "config.hh"
 
 #include <algorithm>
 #include <cctype>
@@ -7,6 +8,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <iostream>
 
 namespace {
 static inline std::string Trim(const std::string& s) {
@@ -170,6 +172,102 @@ double SipinPDETable::GetPdet(double wavelength_nm, double theta_deg) const {
   return Clamp(p, 0.0, 1.0);
 }
 
+// ============================================================================
+// SipinPDETableManager 实现
+// ============================================================================
 
+SipinPDETableManager& SipinPDETableManager::Instance()
+{
+  static SipinPDETableManager instance;
+  return instance;
+}
 
+void SipinPDETableManager::EnsureTablesLoaded()
+{
+  std::string err;
+
+  // Air 表
+  if (g_sipin_pdet_csv_air != lastPathAir_ && !g_sipin_pdet_csv_air.empty())
+  {
+    lastPathAir_ = g_sipin_pdet_csv_air;
+    if (!tableAir_.LoadFromCsv(lastPathAir_, &err))
+    {
+      std::cerr << "[SipinPDETableManager] Failed to load AIR table: " << err << std::endl;
+    }
+    else if (!err.empty())
+    {
+      std::cout << "[SipinPDETableManager] AIR table loaded with warning: " << err << std::endl;
+    }
+    else
+    {
+      std::cout << "[SipinPDETableManager] AIR table loaded: " << lastPathAir_ << std::endl;
+    }
+  }
+
+  // Grease 表
+  if (g_sipin_pdet_csv_grease != lastPathGrease_ && !g_sipin_pdet_csv_grease.empty())
+  {
+    lastPathGrease_ = g_sipin_pdet_csv_grease;
+    if (!tableGrease_.LoadFromCsv(lastPathGrease_, &err))
+    {
+      std::cerr << "[SipinPDETableManager] Failed to load GREASE table: " << err << std::endl;
+    }
+    else if (!err.empty())
+    {
+      std::cout << "[SipinPDETableManager] GREASE table loaded with warning: " << err << std::endl;
+    }
+    else
+    {
+      std::cout << "[SipinPDETableManager] GREASE table loaded: " << lastPathGrease_ << std::endl;
+    }
+  }
+
+  // GAGG 表
+  if (g_sipin_pdet_csv_gagg != lastPathGagg_ && !g_sipin_pdet_csv_gagg.empty())
+  {
+    lastPathGagg_ = g_sipin_pdet_csv_gagg;
+    if (!tableGagg_.LoadFromCsv(lastPathGagg_, &err))
+    {
+      std::cerr << "[SipinPDETableManager] Failed to load GAGG table: " << err << std::endl;
+    }
+    else if (!err.empty())
+    {
+      std::cout << "[SipinPDETableManager] GAGG table loaded with warning: " << err << std::endl;
+    }
+    else
+    {
+      std::cout << "[SipinPDETableManager] GAGG table loaded: " << lastPathGagg_ << std::endl;
+    }
+  }
+}
+
+double SipinPDETableManager::GetPdet(SipinTableType type, double wavelength_nm, double theta_deg) const
+{
+  switch (type)
+  {
+    case SipinTableType::AIR:
+      return tableAir_.GetPdet(wavelength_nm, theta_deg);
+    case SipinTableType::GREASE:
+      return tableGrease_.GetPdet(wavelength_nm, theta_deg);
+    case SipinTableType::GAGG:
+      return tableGagg_.GetPdet(wavelength_nm, theta_deg);
+    default:
+      return 0.0;
+  }
+}
+
+bool SipinPDETableManager::IsLoaded(SipinTableType type) const
+{
+  switch (type)
+  {
+    case SipinTableType::AIR:
+      return tableAir_.IsLoaded();
+    case SipinTableType::GREASE:
+      return tableGrease_.IsLoaded();
+    case SipinTableType::GAGG:
+      return tableGagg_.IsLoaded();
+    default:
+      return false;
+  }
+}
 

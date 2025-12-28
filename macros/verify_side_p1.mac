@@ -1,0 +1,18 @@
+# 验证侧面贴合概率 p = 1.0
+# 预期：p = 1 时所有侧面光子都"直接"打到 PTFE
+
+/run/initialize
+
+# 设置侧面贴合概率 p = 1.0
+/SiPINLC/geometry/sideContactRatio 1.0
+
+# 无 grease
+/SiPINLC/geometry/greaseThickness 0.0
+
+# 直接发射光子
+/gun/particle opticalphoton
+/gun/energy 2.0 eV
+/gun/position 0 0 0 mm
+
+/run/beamOn 10000
+

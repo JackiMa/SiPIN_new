@@ -1,0 +1,44 @@
+# ============================================================================
+# Analytic Check 场景 A_air: 镜面 R=1.0, Grease=无
+# 理论预测: ε_col ≈ 0.157
+# ============================================================================
+
+# --- 几何设置（initialize 之前）---
+/SiPINLC/geometry/greaseThickness 0.0 mm
+/SiPINLC/geometry/bottomAirGap 10 um
+/SiPINLC/geometry/topAirGap 0.1 mm
+/SiPINLC/geometry/sideGap 0.1 mm
+
+# --- 晶体表面粗糙度 = 0（保持理论假设：只有边界反射影响）---
+/SiPINLC/geometry/crystalSigmaAlpha 0.0 rad
+
+# --- 吸收长度缩放 ×100（极度弱化晶体吸收，接近无吸收）---
+/SiPINLC/material/absorptionScale 100
+
+# --- SiPIN 模型：pdetMode=0（hit Si 就计数+kill）---
+/SiPINLC/sipin/pdetMode 0
+/SiPINLC/sipin/maxInterfaceHits 100000
+
+# --- 侧面贴合 = 0（不启用）---
+/SiPINLC/geometry/sideContactRatio 0.0
+
+# --- 壁面设置 ---
+/SiPINLC/sanity/wallModel 1
+/SiPINLC/sanity/wallReflectivity 1.0
+/SiPINLC/sanity/wallApplySide true
+/SiPINLC/sanity/wallApplyTop true
+
+# --- 初始化 ---
+/run/initialize
+
+# --- 光子发射（晶体中心，各向同性，550nm = 2.254eV）---
+# 晶体位置：sipin_top + bottomAirGap + crystalZ/2 ≈ -12.7 + 0.01 + 2.5 = -10.19 mm
+# 根据几何输出：晶体 z 范围约 -12.69 到 -7.69 mm，中心约 -10.19 mm
+/gun/particle opticalphoton
+/gun/energy 2.254 eV
+/gun/position 0 0 -10.19 mm
+
+/run/beamOn 10000
+
+
+

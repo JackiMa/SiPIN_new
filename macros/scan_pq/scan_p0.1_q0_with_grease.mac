@@ -1,0 +1,39 @@
+# ============================================================================
+# 扫描实验: p=0.1, q=0.0, grease=with_grease
+# sigma_alpha=0.1 rad
+# ============================================================================
+
+# --- 几何设置 (在 initialize 之前) ---
+/SiPINLC/geometry/greaseThickness 0.1 mm
+/SiPINLC/geometry/bottomAirGap 10 um
+/SiPINLC/geometry/topAirGap 0.1 mm
+/SiPINLC/geometry/sideGap 0.1 mm
+
+# --- 晶体表面粗糙度 ---
+/SiPINLC/geometry/crystalSigmaAlpha 0.1 rad
+
+# --- SiPIN 模型设置 ---
+/SiPINLC/sipin/pdetMode 2
+/SiPINLC/sipin/iqe 0.9739
+/SiPINLC/sipin/bottomContactRatio 0.0
+/SiPINLC/sipin/specularFraction 1.0
+/SiPINLC/sipin/maxInterfaceHits 1000
+
+# --- 侧面贴合概率 ---
+/SiPINLC/geometry/sideContactRatio 0.1
+
+# --- 壁面设置：理想镜面反射 (R=1) ---
+/SiPINLC/sanity/wallModel 1
+/SiPINLC/sanity/wallReflectivity 1.0
+/SiPINLC/sanity/wallApplySide true
+/SiPINLC/sanity/wallApplyTop true
+
+# --- 初始化 ---
+/run/initialize
+
+# --- 光子发射 ---
+/gun/particle opticalphoton
+/gun/energy 2.0 eV
+/gun/position 0 0 0 mm
+
+/run/beamOn 10000

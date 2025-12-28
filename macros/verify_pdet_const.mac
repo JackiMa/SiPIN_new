@@ -1,0 +1,38 @@
+# ============================================================================
+# 验证实验 H: pdetMode=1 常数 p_det=0.5
+# 目的: 验证常数 p_det 模式
+# 预期:
+#   - 50% 光子被反射，50% 被吸收
+#   - 吸收的光子中 IQE 比例正确分配
+# ============================================================================
+
+# --- 几何设置 ---
+/SiPINLC/geometry/greaseThickness 0 mm
+/SiPINLC/geometry/bottomAirGap 10 um
+/SiPINLC/geometry/topAirGap 0.1 mm
+/SiPINLC/geometry/sideGap 0.1 mm
+
+# --- SiPIN 模型设置 ---
+/SiPINLC/sipin/pdetMode 1
+/SiPINLC/sipin/pdetConst 0.5
+/SiPINLC/sipin/iqe 0.9739
+/SiPINLC/sipin/bottomContactRatio 0.0
+/SiPINLC/sipin/specularFraction 1.0
+/SiPINLC/sipin/maxInterfaceHits 1000
+
+# --- 壁面设置：理想镜面反射 (R=1) ---
+/SiPINLC/sanity/wallModel 1
+/SiPINLC/sanity/wallReflectivity 1.0
+/SiPINLC/sanity/wallApplySide true
+/SiPINLC/sanity/wallApplyTop true
+
+# --- 初始化 ---
+/run/initialize
+
+# --- 运行 10000 光子 ---
+/run/beamOn 10000
+
+
+
+
+

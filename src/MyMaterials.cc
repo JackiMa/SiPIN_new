@@ -247,13 +247,15 @@ G4Material* MyMaterials::Silicon()
   const G4int nEntries = 4;
   G4double PhotonEnergy[nEntries] =
     { 0.0001*eV, 1.0*eV, 1.84*eV, 6.26*eV };
-  G4double RefractiveIndex[nEntries] =
-    { 4.0, 4.0, 4.0, 4.0 };
+  // 注意：RINDEX 被移除，让 SteppingAction 中的 TMM 模型完全控制 Si 界面行为
+  // 如果保留 RINDEX，Geant4 的 G4OpBoundaryProcess 会做自己的 Fresnel 计算，
+  // 与我们的 TMM 查表模型冲突（TMM 已经包含 AR 镀膜效应）。
+  // G4double RefractiveIndex[nEntries] = { 4.0, 4.0, 4.0, 4.0 };
   G4double Absorption[nEntries] =
     { 0.1*mm, 0.1*mm, 0.1*mm, 0.1*mm};
 
   G4MaterialPropertiesTable* myMPT = new G4MaterialPropertiesTable();
-  myMPT->AddProperty("RINDEX",    PhotonEnergy,  RefractiveIndex, nEntries);
+  // myMPT->AddProperty("RINDEX", PhotonEnergy, RefractiveIndex, nEntries);  // REMOVED for TMM
   myMPT->AddProperty("ABSLENGTH", PhotonEnergy,  Absorption,      nEntries);
 
   mat->SetMaterialPropertiesTable(myMPT);

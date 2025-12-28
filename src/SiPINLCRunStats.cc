@@ -21,7 +21,9 @@ void SiPINLCRunStats::RegisterAccumulables()
   accMan->RegisterAccumulable(fAccEscTop);
   accMan->RegisterAccumulable(fAccEscSide);
   accMan->RegisterAccumulable(fAccEscPTFE);
+  accMan->RegisterAccumulable(fAccEscGrease);
   accMan->RegisterAccumulable(fAccEscOther);
+  accMan->RegisterAccumulable(fAccLossIQE);
   accMan->RegisterAccumulable(fAccThetaSumDeg);
   accMan->RegisterAccumulable(fAccThetaCount);
   accMan->RegisterAccumulable(fAccHitCountSum);
@@ -46,7 +48,9 @@ void SiPINLCRunStats::AccumulateEventStats(
   G4int escTop,
   G4int escSide,
   G4int escPTFE,
+  G4int escGrease,
   G4int escOther,
+  G4int lossIQE,
   G4double thetaSumDeg,
   G4int thetaCount,
   G4double hitCountSum,
@@ -60,7 +64,9 @@ void SiPINLCRunStats::AccumulateEventStats(
   fAccEscTop += escTop;
   fAccEscSide += escSide;
   fAccEscPTFE += escPTFE;
+  fAccEscGrease += escGrease;
   fAccEscOther += escOther;
+  fAccLossIQE += lossIQE;
   fAccThetaSumDeg += thetaSumDeg;
   fAccThetaCount += thetaCount;
   fAccHitCountSum += hitCountSum;

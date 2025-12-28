@@ -1,0 +1,36 @@
+# ============================================================================
+# 验证实验 J: 波长敏感性测试
+# 目的: 验证不同波长的 p_det 表查询正确
+# 
+# 当前调试模式发射 2.0 eV (620 nm) 光子
+# 620nm 处 p_det ≈ 0.999（几乎全部被吸收）
+# 
+# 需要验证: 波长越长 (能量越低)，p_det 越高
+# ============================================================================
+
+# --- 几何设置 ---
+/SiPINLC/geometry/greaseThickness 0 mm
+/SiPINLC/geometry/bottomAirGap 10 um
+/SiPINLC/geometry/topAirGap 0.1 mm
+/SiPINLC/geometry/sideGap 0.1 mm
+
+# --- SiPIN 模型设置 ---
+/SiPINLC/sipin/pdetMode 2
+/SiPINLC/sipin/iqe 0.9739
+/SiPINLC/sipin/bottomContactRatio 0.0
+/SiPINLC/sipin/specularFraction 1.0
+/SiPINLC/sipin/maxInterfaceHits 1000
+
+# --- 真实 PTFE 壁面（测试完整物理场景）---
+/SiPINLC/sanity/wallModel 0
+
+# --- 初始化 ---
+/run/initialize
+
+# --- 运行 10000 光子 ---
+/run/beamOn 10000
+
+
+
+
+

@@ -1,0 +1,35 @@
+# Debug B_grease: 朗伯反射 R=1, 有grease
+/control/verbose 0
+/run/verbose 0
+/tracking/verbose 0
+
+# 几何参数
+/SiPINLC/geometry/greaseThickness 0.1 mm
+/SiPINLC/geometry/bottomAirGap 0.0 mm
+
+# 材料参数 - 晶体吸收长度放大100倍
+/SiPINLC/material/absorptionScale 100
+
+# SiPIN 模型：pdetMode=0（hit Si 就计数+kill）
+/SiPINLC/sipin/pdetMode 0
+/SiPINLC/sipin/maxInterfaceHits 100000
+
+# 墙模型：朗伯反射 R=1
+/SiPINLC/sanity/wallModel 2
+/SiPINLC/sanity/wallReflectivity 1.0
+/SiPINLC/sanity/wallApplySide true
+/SiPINLC/sanity/wallApplyTop true
+
+/run/initialize
+
+# 光子从晶体中心发出
+/gun/particle opticalphoton
+/gun/energy 2.6 eV
+/gun/position 0 0 -10.19 mm
+
+# 只运行10个光子
+/run/beamOn 10
+
+
+
+

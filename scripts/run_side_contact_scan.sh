@@ -57,3 +57,7 @@ echo "  eps_airgap = df.iloc[1]['lightCollectionEfficiency']"
 echo "  p = 0.5  # 50% contact ratio"
 echo "  eps_50 = p * eps_contact + (1-p) * eps_airgap"
 
+
+
+
+

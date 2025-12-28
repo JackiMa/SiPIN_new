@@ -1,0 +1,40 @@
+# ============================================================================
+# 底面贴合测试: q=1.0 (完全贴合 (GAGG→Si))
+# ============================================================================
+
+# --- 几何设置（无 grease，有底部空气层）---
+/SiPINLC/geometry/greaseThickness 0.0 mm
+/SiPINLC/geometry/bottomAirGap 10 um
+/SiPINLC/sipin/bottomContactRatio 1.0
+/SiPINLC/geometry/topAirGap 0.1 mm
+/SiPINLC/geometry/sideGap 0.1 mm
+
+# --- 晶体表面粗糙度 = 0（保持理论假设）---
+/SiPINLC/geometry/crystalSigmaAlpha 0.0 rad
+
+# --- 吸收长度缩放 ×100（弱化晶体吸收）---
+/SiPINLC/material/absorptionScale 100
+
+# --- SiPIN 模型：pdetMode=2（CSV 查表）---
+/SiPINLC/sipin/pdetMode 2
+/SiPINLC/sipin/iqe 0.9739
+/SiPINLC/sipin/maxInterfaceHits 100000
+
+# --- 侧面贴合 = 0（不启用）---
+/SiPINLC/geometry/sideContactRatio 0.0
+
+# --- 壁面设置（朗伯 R=1，理想反射）---
+/SiPINLC/sanity/wallModel 2
+/SiPINLC/sanity/wallReflectivity 1.0
+/SiPINLC/sanity/wallApplySide true
+/SiPINLC/sanity/wallApplyTop true
+
+# --- 初始化 ---
+/run/initialize
+
+# --- 光子发射（晶体中心，各向同性，550nm = 2.254eV）---
+/gun/particle opticalphoton
+/gun/energy 2.254 eV
+/gun/position 0 0 -10.19 mm
+
+/run/beamOn 10000

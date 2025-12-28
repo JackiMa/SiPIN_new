@@ -94,7 +94,9 @@ void SiPINLCEventAction::BeginOfEventAction(const G4Event *)
   fEscapeTopAir = 0;
   fEscapeSideAir = 0;
   fEscapePTFE = 0;
+  fEscapeGrease = 0;
   fEscapeOther = 0;
+  fLossIQE = 0;
   fThetaSumDeg = 0.0;
   fThetaCount = 0;
   photonHitCount.clear();
@@ -162,7 +164,9 @@ void SiPINLCEventAction::EndOfEventAction(const G4Event *event)
       /*escTop*/ fEscapeTopAir,
       /*escSide*/ fEscapeSideAir,
       /*escPTFE*/ fEscapePTFE,
+      /*escGrease*/ fEscapeGrease,
       /*escOther*/ fEscapeOther,
+      /*lossIQE*/ fLossIQE,
       /*thetaSumDeg*/ fThetaSumDeg,
       /*thetaCount*/ fThetaCount,
       /*hitCountSum*/ hitCountSum,
