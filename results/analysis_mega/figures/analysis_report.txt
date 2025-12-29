@@ -1,0 +1,42 @@
+======================================================================
+RTA Parameter Scan Analysis Report
+======================================================================
+
+## Overall Statistics
+Total successful runs: 8640
+LCE range: 14.9% - 89.0%
+Mean LCE: 70.8%
+
+## Best Configurations
+
+S3590-09 + air:
+  Best LCE: 89.04%
+  At p=t=0.3, q=0.9, σ=0.0
+  IQE Loss: 2.37%
+  PTFE Absorbed: 8.04%
+
+S3590-09 + grease:
+  Best LCE: 86.72%
+  At p=t=0.3, q=0.5, σ=0.5
+  IQE Loss: 2.26%
+  PTFE Absorbed: 8.29%
+
+S3590-08 + air:
+  Best LCE: 68.84%
+  At p=t=0.3, q=0.0, σ=0.5
+  IQE Loss: 4.92%
+  PTFE Absorbed: 24.39%
+
+S3590-08 + grease:
+  Best LCE: 80.00%
+  At p=t=0.3, q=0.0, σ=0.5
+  IQE Loss: 7.64%
+  PTFE Absorbed: 11.37%
+
+## Key Findings
+1. S3590-09 achieves 11.2% higher mean LCE than S3590-08
+   (due to epoxy absorption in S3590-08)
+2. Bottom contact (q=1) increases LCE by ~9.4% for S3590-09
+3. Grease coupling increases mean LCE by ~4.1%
+
+======================================================================

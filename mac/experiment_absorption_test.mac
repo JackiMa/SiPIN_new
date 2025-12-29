@@ -1,0 +1,38 @@
+# 测试不同晶体吸收系数
+# 运行单个 gamma，观察闪烁光子产额
+#
+# absorptionScale 含义:
+#   1.0  = 正常吸收（~500mm 吸收长度 @ 530nm）
+#   0.1  = 吸收增强10倍（~50mm）
+#   0.01 = 吸收增强100倍（~5mm，晶体尺寸级别）
+#   10   = 吸收减弱10倍（近乎透明）
+
+/run/numberOfThreads 1
+/run/initialize
+
+# SiPIN 配置
+/SiPINLC/sipin/pdetMode 0
+/SiPINLC/sipin/model 0
+
+# 几何配置
+/SiPINLC/geometry/bottomGapMaterial 0
+/SiPINLC/geometry/sideContactRatio 0.0
+/SiPINLC/geometry/topContactRatio 0.0
+/SiPINLC/geometry/topAirGap 2.0 mm
+/SiPINLC/geometry/sideAirGap 2.0 mm
+/SiPINLC/geometry/crystalSigmaAlpha 0.3 rad
+
+# === 晶体吸收系数 ===
+# 尝试不同值: 1.0, 0.5, 0.2, 0.1
+/SiPINLC/material/absorptionScale 0.2
+
+/SiPINLC/sanity/wallModel 0
+/SiPINLC/geometry/rebuild
+
+# 粒子源：实验模式
+/SiPINLC/source/mode 1
+/SiPINLC/source/height 30 mm
+
+# 运行 100 个 gamma
+/run/beamOn 100
+

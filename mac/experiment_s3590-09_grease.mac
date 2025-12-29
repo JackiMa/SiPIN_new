@@ -1,0 +1,40 @@
+# 实验条件测试：S3590-09 + Grease
+# 662keV gamma, 晶体光产额 20000/MeV
+# p=t=0, q=0, 2mm air gap, sigma=0.3
+
+/run/numberOfThreads 1
+/run/initialize
+
+# SiPIN 配置
+/SiPINLC/sipin/pdetMode 2
+/SiPINLC/sipin/model 0
+
+# 几何配置：完全不贴合
+/SiPINLC/geometry/bottomGapMaterial 1
+/SiPINLC/geometry/sideContactRatio 0.0
+/SiPINLC/geometry/topContactRatio 0.0
+/SiPINLC/sipin/bottomContactRatio 0.0
+
+# 2mm air gap (side and top)
+/SiPINLC/geometry/topAirGap 2.0 mm
+/SiPINLC/geometry/sideAirGap 2.0 mm
+
+# 晶体表面粗糙度
+/SiPINLC/geometry/crystalSigmaAlpha 0.3 rad
+
+# 关闭强制壁模型
+/SiPINLC/sanity/wallModel 0
+
+# 晶体吸收：正常（scale=1）
+/SiPINLC/material/absorptionScale 1.0
+
+# 重建几何
+/SiPINLC/geometry/rebuild
+
+# 粒子源：实验模式
+/SiPINLC/source/mode 1
+/SiPINLC/source/height 30 mm
+
+# 运行 10 个 gamma
+/run/beamOn 10
+

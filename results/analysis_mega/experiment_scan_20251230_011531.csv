@@ -1,0 +1,5 @@
+model_name,model_id,gap_name,gap_id,p,t,q,sigma,airgap_mm,source_height_mm,n_gamma,status,scint_generated,cherenkov_generated,detected,iqe_loss,ptfe_absorbed,crystal_absorbed,grease_absorbed,escaped_other,total_generated,lce,mean_theta
+S3590-09,0,grease,1,0.0,0.0,0.0,0.3,2.0,30,1000,ok,870420,0,578764,14346,126605,92856,1079,56770,870420,66.4925,42.57
+S3590-08,1,grease,1,0.0,0.0,0.0,0.3,2.0,30,1000,ok,884991,0,554873,48248,128526,94412,1180,57752,884991,62.6982,42.59
+S3590-09,0,air,0,0.0,0.0,0.0,0.3,2.0,30,1000,ok,852212,0,411166,9899,202481,138216,0,90450,852212,48.2469,42.5
+S3590-08,1,air,0,0.0,0.0,0.0,0.3,2.0,30,1000,ok,898428,0,417318,26874,212512,145594,0,96130,898428,46.4498,42.46
