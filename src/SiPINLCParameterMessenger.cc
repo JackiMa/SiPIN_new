@@ -119,6 +119,12 @@ SiPINLCParameterMessenger::SiPINLCParameterMessenger()
     fAbsorptionScaleCmd->SetRange("scale>0.");
     fAbsorptionScaleCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
+    fPtfeReflectivityCmd = new G4UIcmdWithADouble("/SiPINLC/material/ptfeReflectivity", this);
+    fPtfeReflectivityCmd->SetGuidance("Set PTFE reflectivity (0~1). Default 0.975 = 97.5%.");
+    fPtfeReflectivityCmd->SetParameterName("reflectivity", false);
+    fPtfeReflectivityCmd->SetRange("reflectivity>=0. && reflectivity<=1.");
+    fPtfeReflectivityCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
     // === SiPIN P_det model ===
     fSipinPdetModeCmd = new G4UIcmdWithAnInteger("/SiPINLC/sipin/pdetMode", this);
     fSipinPdetModeCmd->SetGuidance("Set P_det mode: 0=off, 1=const, 2=csv-table.");
@@ -203,6 +209,7 @@ SiPINLCParameterMessenger::~SiPINLCParameterMessenger()
     
     // Material
     delete fAbsorptionScaleCmd;
+    delete fPtfeReflectivityCmd;
     
     // SiPIN
     delete fSipinPdetModeCmd;
@@ -329,6 +336,11 @@ void SiPINLCParameterMessenger::SetNewValue(G4UIcommand* command, G4String newVa
         g_crystal_material = nullptr;  // 强制重新创建材料
         G4cout << "Absorption scale = " << g_absorption_scale << G4endl;
         notifyGeometryChange();
+    }
+    else if (command == fPtfeReflectivityCmd) {
+        g_ptfe_reflectivity = fPtfeReflectivityCmd->GetNewDoubleValue(newValue);
+        G4cout << "PTFE reflectivity = " << g_ptfe_reflectivity << " (" 
+               << g_ptfe_reflectivity * 100 << "%)" << G4endl;
     }
     // === SiPIN Commands ===
     else if (command == fSipinPdetModeCmd) {

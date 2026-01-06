@@ -103,9 +103,15 @@ void SiPINLCSteppingAction::UserSteppingAction(const G4Step* step)
     }
     
     // ====================================================================
-    // 4. Si 界面处理：bottom_gap → sipin_si
+    // 4. Si 界面处理：任何介质 → sipin_si
     // ====================================================================
-    if (isBoundary && postVolName == gN_sipin_si && preVolName == gN_bottom_gap) {
+    // 光子可能从多种途径到达 Si 表面：
+    // - bottom_gap → sipin_si（正常路径）
+    // - air_gap → sipin_si（侧面绕过 bottom_gap）
+    // - World → sipin_si（从 wrapper 外绕入）
+    // - crystal → sipin_si（GAGG 直接接触，q=1 场景）
+    // 根据来源介质选择正确的 RTA 表
+    if (isBoundary && postVolName == gN_sipin_si) {
         
         if (HandleSiInterface(track, step, preVolName)) {
             return;  // 已处理
@@ -337,7 +343,10 @@ G4bool SiPINLCSteppingAction::HandleSiInterface(G4Track* track, const G4Step* st
         }
     }
     
-    // 选择 RTA 表（根据 bottom_gap 材料选择）
+    // 选择 RTA 表（根据光子来源介质选择）
+    // - bottom_gap：根据 bottom_gap_material 选择 AIR 或 GREASE 表
+    // - air_gap / World：使用 AIR 表（空气界面）
+    // - crystal (GAGG)：使用 GAGG 表（直接耦合）
     BoundaryResult result;
     const G4ThreeVector targetPos = prePoint->GetPosition() + kPushDistance * siNormal;
     
@@ -349,9 +358,22 @@ G4bool SiPINLCSteppingAction::HandleSiInterface(G4Track* track, const G4Step* st
     } else {
         // RTA 表模式：使用新的三路判决
         SipinRTATableManager::Instance().EnsureTablesLoaded();
-        SipinTableType tableType = (g_bottom_gap_material == BOTTOM_GAP_GREASE) 
-            ? SipinTableType::GREASE 
-            : SipinTableType::AIR;
+        
+        // 根据来源介质确定 RTA 表类型
+        SipinTableType tableType;
+        if (preVolName == gN_sc_crystal) {
+            // GAGG 直接耦合 Si（q=1 或晶体直接接触）
+            tableType = SipinTableType::GAGG;
+        } else if (preVolName == gN_bottom_gap) {
+            // 从 bottom_gap 进入：根据配置选择 air 或 grease
+            tableType = (g_bottom_gap_material == BOTTOM_GAP_GREASE) 
+                ? SipinTableType::GREASE 
+                : SipinTableType::AIR;
+        } else {
+            // air_gap, World 或其他：使用 AIR 表
+            tableType = SipinTableType::AIR;
+        }
+        
         RTAResult rta = SipinRTATableManager::Instance().GetRTA(tableType, wavelength_nm, thetaDeg);
         result = HandleRTAInterface(track, rta.R, rta.T, rta.A, g_sipin_iqe,
                                     g_si_specular_fraction, incidentDir, siNormal, targetPos);
@@ -650,9 +672,11 @@ G4bool SiPINLCSteppingAction::HandleTopContact(G4Track* track, const G4Step* ste
 
 G4bool SiPINLCSteppingAction::HandleAirGapToPTFE(G4Track* track, const G4Step* step)
 {
-    // 处理 air_gap → Scintillator (PTFE) 边界
+    // 处理 air_gap → Scintillator/World (PTFE) 边界
     // 当 p/t < 1 时，进入 air_gap 的光子到达 PTFE 边界
     // 进行 PTFE 反射（g_ptfe_reflectivity）或吸收
+    // 
+    // 注意：底面方向（-z）的光子不处理，让它继续传播到 Si 表面！
     
     G4StepPoint* prePoint = step->GetPreStepPoint();
     G4StepPoint* postPoint = step->GetPostStepPoint();
@@ -675,11 +699,11 @@ G4bool SiPINLCSteppingAction::HandleAirGapToPTFE(G4Track* track, const G4Step* s
     } else {
         // Z 方向
         if (incidentDir.z() > 0) {
-            outwardN = G4ThreeVector(0, 0, 1);  // 顶面
+            outwardN = G4ThreeVector(0, 0, 1);  // 顶面：PTFE 处理
         } else {
-            // 底面：这种情况不应该发生（底面是开口的）
-            // 但为了安全，仍然处理
-            outwardN = G4ThreeVector(0, 0, -1);
+            // 底面：光子向 Si 表面运动，不在此处处理！
+            // 让 Geant4 继续追踪，光子将到达 sipin_si 并由 Si 界面处理
+            return false;
         }
     }
     

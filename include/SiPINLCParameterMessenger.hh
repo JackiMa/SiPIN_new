@@ -52,6 +52,7 @@ private:
     
     // Material
     G4UIcmdWithADouble* fAbsorptionScaleCmd;
+    G4UIcmdWithADouble* fPtfeReflectivityCmd;
 
     // SiPIN
     G4UIcmdWithAnInteger* fSipinPdetModeCmd;
