@@ -8,10 +8,17 @@ import os
 import re
 from pathlib import Path
 
-BUILD_DIR = Path("/home/wsl2/myGeant4/SiPINLC/build")
+# 配置（默认基于当前工程目录；可用环境变量覆盖）
+#
+# - SIPINLC_BUILD_DIR: 指定 build 目录（需包含可执行文件 SiPINLC）
+# - SIPINLC_SCAN_FULL_RESULTS_FILE: 指定输出 CSV 路径
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BUILD_DIR = Path(os.environ.get("SIPINLC_BUILD_DIR", str(PROJECT_ROOT / "build"))).expanduser().resolve()
 EXECUTABLE = BUILD_DIR / "SiPINLC"
 MAC_DIR = BUILD_DIR / "scan_macs"
-RESULTS_FILE = BUILD_DIR / "scan_full_results.csv"
+RESULTS_FILE = Path(
+    os.environ.get("SIPINLC_SCAN_FULL_RESULTS_FILE", str(BUILD_DIR / "scan_full_results.csv"))
+).expanduser().resolve()
 
 # 扫描参数
 PT_VALUES = [0.0, 0.5, 1.0]        # p=t 贴合比例
@@ -65,8 +72,16 @@ def run_simulation(mac_path):
     return lce, iqe_loss, ptfe
 
 def main():
+    print(f"[scan_full_parameters] PROJECT_ROOT = {PROJECT_ROOT}")
+    print(f"[scan_full_parameters] BUILD_DIR     = {BUILD_DIR}")
+    print(f"[scan_full_parameters] EXECUTABLE    = {EXECUTABLE}")
+    print(f"[scan_full_parameters] RESULTS_FILE  = {RESULTS_FILE}")
+    if not EXECUTABLE.exists():
+        raise FileNotFoundError(f"SiPINLC executable not found: {EXECUTABLE}")
+
     MAC_DIR.mkdir(exist_ok=True)
     
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(RESULTS_FILE, 'w') as f:
         f.write("pt,q,pdetMode,LCE_percent,IQE_loss,PTFE_absorbed\n")
     

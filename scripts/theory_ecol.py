@@ -10,10 +10,13 @@ import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
 import os
+from pathlib import Path
 
 # 输出目录
-OUTPUT_DIR = '/home/wsl2/myGeant4/SiPINLC/results/theory'
-os.makedirs(OUTPUT_DIR, exist_ok=True)
+# - SIPINLC_THEORY_OUTPUT_DIR: 输出目录（默认 results/theory）
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+OUTPUT_DIR = Path(os.environ.get("SIPINLC_THEORY_OUTPUT_DIR", str(PROJECT_ROOT / "results" / "theory"))).expanduser().resolve()
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # =============================================================================
 # 固定参数

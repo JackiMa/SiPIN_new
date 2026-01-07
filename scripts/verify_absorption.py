@@ -15,9 +15,14 @@ import csv
 from datetime import datetime
 from multiprocessing import Pool, cpu_count
 import sys
+from pathlib import Path
 
 # 配置
-BUILD_DIR = "/home/wsl2/myGeant4/SiPINLC/build"
+# - SIPINLC_BUILD_DIR: 指定 build 目录（需包含可执行文件 SiPINLC）
+# - SIPINLC_VERIFY_ABS_OUTPUT_DIR: 指定输出目录（默认写到当前工程 results/analysis_mega）
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+BUILD_DIR = Path(os.environ.get("SIPINLC_BUILD_DIR", str(PROJECT_ROOT / "build"))).expanduser().resolve()
+EXECUTABLE = BUILD_DIR / "SiPINLC"
 N_GAMMA = 5000
 N_REPEATS = 1
 N_THREADS = max(1, cpu_count() - 1)
@@ -62,9 +67,12 @@ def run_simulation(args):
     mac_path = create_macro(ptfe_refl, abs_scale, gap_um, run_id)
     
     try:
+        if not EXECUTABLE.exists():
+            raise FileNotFoundError(f"SiPINLC executable not found: {EXECUTABLE}")
+
         result = subprocess.run(
-            ["./SiPINLC", "-m", mac_path],
-            cwd=BUILD_DIR,
+            [str(EXECUTABLE), "-m", mac_path],
+            cwd=str(BUILD_DIR),
             capture_output=True,
             text=True,
             timeout=300
@@ -131,6 +139,10 @@ def print_progress(done, total):
     sys.stdout.flush()
 
 def main():
+    print(f"[verify_absorption] PROJECT_ROOT = {PROJECT_ROOT}")
+    print(f"[verify_absorption] BUILD_DIR     = {BUILD_DIR}")
+    print(f"[verify_absorption] EXECUTABLE    = {EXECUTABLE}")
+
     # 生成所有实验参数组合
     experiments = []
     for ptfe_refl in PTFE_REFLECTIVITIES:
@@ -158,8 +170,11 @@ def main():
     
     # 保存结果
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_dir = "/home/wsl2/myGeant4/SiPINLC/results/analysis_mega"
-    csv_path = f"{output_dir}/verify_absorption_{timestamp}.csv"
+    output_dir = Path(
+        os.environ.get("SIPINLC_VERIFY_ABS_OUTPUT_DIR", str(PROJECT_ROOT / "results" / "analysis_mega"))
+    ).expanduser().resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = output_dir / f"verify_absorption_{timestamp}.csv"
     
     with open(csv_path, 'w', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=[

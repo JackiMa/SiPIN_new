@@ -21,12 +21,16 @@ Transfer Matrix Method 实现
 import numpy as np
 import matplotlib.pyplot as plt
 import os
+from pathlib import Path
 
 # 输出目录
-OUTPUT_DIR = '/home/wsl2/myGeant4/SiPINLC/docs/figures'
-SPECTRUM_DIR = '/home/wsl2/myGeant4/SiPINLC/spectrum'
-os.makedirs(OUTPUT_DIR, exist_ok=True)
-os.makedirs(SPECTRUM_DIR, exist_ok=True)
+# - SIPINLC_TMM_OUTPUT_DIR: 图输出目录（默认 docs/figures）
+# - SIPINLC_SPECTRUM_DIR: CSV 输出目录（默认 spectrum/）
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+OUTPUT_DIR = Path(os.environ.get("SIPINLC_TMM_OUTPUT_DIR", str(PROJECT_ROOT / "docs" / "figures"))).expanduser().resolve()
+SPECTRUM_DIR = Path(os.environ.get("SIPINLC_SPECTRUM_DIR", str(PROJECT_ROOT / "spectrum"))).expanduser().resolve()
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+SPECTRUM_DIR.mkdir(parents=True, exist_ok=True)
 
 # =============================================================================
 # 材料光学常数

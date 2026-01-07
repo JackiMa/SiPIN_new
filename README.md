@@ -19,5 +19,9 @@
 
 - Geant4 stepping table 轨迹可视化（GUI/CLI）：见 `docs/g4_track_viewer_gui.md`（脚本：`scripts/g4_track_viewer_gui.py`）
 
+## 项目总入口（工作台）
+
+- 建议从 `WORKBENCH.md` 开始：它把“模拟代码 / 需要跑的宏 / 原始结果 / 结果分析 / 论文 / 过程文档”串成一条可追溯流水线。
+
 # TODO
 增加hit到si的角度分布进行统计
